@@ -1,5 +1,5 @@
 // オフラインでも起動できるように、アプリ本体をキャッシュする
-const CACHE = 'memo-v6';
+const CACHE = 'memo-v7';
 const FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

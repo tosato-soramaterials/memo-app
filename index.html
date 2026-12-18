@@ -71,6 +71,11 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #ed h3{font-size:17px;margin:.8em 0 .2em}
 #ed p,#ed div{margin:0}
 #ed ul,#ed ol{padding-inline-start:1.6em;margin:.2em 0}
+#ed ul ul,#ed ul ol,#ed ol ul,#ed ol ol{margin:0}
+#ed ul{list-style:disc}#ed ul ul{list-style:circle}#ed ul ul ul{list-style:square}#ed ul ul ul ul{list-style:disc}
+#ed ol{list-style:decimal}#ed ol ol{list-style:lower-alpha}#ed ol ol ol{list-style:lower-roman}#ed ol ol ol ol{list-style:decimal}
+#ed blockquote{margin:0 0 0 1.6em;padding:0}
+#ed ul.chk ul,#ed ul.chk ol{padding-inline-start:1.8em}
 #ed ul.chk{list-style:none;padding-inline-start:0}
 #ed ul.chk li{position:relative;padding:2px 0 2px 32px}
 #ed ul.chk li::before{content:"";position:absolute;left:2px;top:5px;width:18px;height:18px;border:1.6px solid var(--mute);border-radius:50%;cursor:pointer}
@@ -160,6 +165,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
     </span></span>
    <button class="ib" data-cmd="insertUnorderedList" aria-label="箇条書き" title="箇条書き"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></button>
    <button class="ib" data-cmd="insertOrderedList" aria-label="番号付きリスト" title="番号付きリスト"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 16h3l-3 4h3"/></svg></button>
+   <button class="ib" data-cmd="outdent" aria-label="インデントを戻す（Shift+Tab）" title="インデントを戻す（Shift+Tab）"><svg viewBox="0 0 24 24"><path d="M11 6h9M11 12h9M11 18h9M7 9l-3 3 3 3"/></svg></button>
+   <button class="ib" data-cmd="indent" aria-label="インデント（Tab）" title="インデント（Tab）"><svg viewBox="0 0 24 24"><path d="M11 6h9M11 12h9M11 18h9M4 9l3 3-3 3"/></svg></button>
    <button class="ib" id="chk" aria-label="チェックリスト" title="チェックリスト"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M11 7h9M11 17h9"/></svg></button>
    <span class="sep"></span>
    <select id="mv" aria-label="フォルダに移動"></select>
@@ -191,7 +198,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* ---------- sanitize ---------- */
-const CFG={ALLOWED_TAGS:['p','div','br','b','strong','i','em','u','s','strike','h1','h2','h3','ul','ol','li','span'],ALLOWED_ATTR:['class','data-done']};
+const CFG={ALLOWED_TAGS:['p','div','br','b','strong','i','em','u','s','strike','h1','h2','h3','ul','ol','li','span','blockquote'],ALLOWED_ATTR:['class','data-done']};
 function clean(html){
  if(window.DOMPurify)return DOMPurify.sanitize(html||'',CFG);
  const t=new DOMParser().parseFromString(html||'','text/html').body.innerText||'';
@@ -497,6 +504,18 @@ function md(e){
 }
 ed.addEventListener('input',e=>{md(e);edited()});
 /* キーボードショートカット（Macのメモに準拠。WindowsはCtrl） */
+/* Tab / Shift+Tab で1段ずらす（リストは入れ子になり、記号が ●→○→■ と変わる） */
+function fixChk(){const li=closest('li');if(!li)return;const l=li.parentNode;const up=l&&l.parentNode&&l.parentNode.closest&&l.parentNode.closest('ul,ol');if(l&&l.tagName==='UL'&&up&&up.classList.contains('chk'))l.classList.add('chk')}
+function shift(out){
+ if(ed.contentEditable!=='true')return;
+ document.execCommand(out?'outdent':'indent');
+ if(!out)fixChk();
+ edited();
+}
+ed.addEventListener('keydown',e=>{
+ if(e.key!=='Tab'||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+ e.preventDefault();shift(e.shiftKey);
+});
 ed.addEventListener('keydown',e=>{
  const mod=e.ctrlKey||e.metaKey;if(!mod||ed.contentEditable!=='true')return;
  const c=e.code,fb=t=>()=>document.execCommand('formatBlock',false,t);
@@ -530,7 +549,7 @@ document.querySelectorAll('#tools [data-cmd],#fmtMenu [data-blk]').forEach(b=>{
   else{
    const isList=/List$/.test(b.dataset.cmd);const before=closest('ul');
    if(isList&&before&&before.classList.contains('chk')&&b.dataset.cmd==='insertUnorderedList'){before.classList.remove('chk')}
-   else document.execCommand(b.dataset.cmd,false,null);
+   else{document.execCommand(b.dataset.cmd,false,null);if(b.dataset.cmd==='indent')fixChk()}
   }
   $('#fmtMenu').classList.remove('open');edited();
  });
