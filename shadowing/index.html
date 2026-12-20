@@ -48,12 +48,24 @@ section.on{display:block}
 /* 本文 */
 #script{font-size:18px;line-height:1.75;max-height:38vh;overflow:auto;overflow-wrap:anywhere;padding:2px}
 #script.hide .w{color:transparent;background:var(--line);border-radius:4px}
-#script.blur{filter:blur(6px);user-select:none}
+#script.blur .w{filter:blur(5px);user-select:none}
 #script .w{padding:0 1px;border-radius:4px}
 #script .w.ok{background:var(--okbg);color:var(--ok)}
 #script .w.ng{background:var(--ngbg);color:var(--ng);text-decoration:underline wavy}
 #script .w.out{opacity:.45}
-#script.hide .w.ok,#script.hide .w.ng{color:transparent}
+#script .w.skip{background:var(--ngbg)}
+#script .w.reach{outline:2px solid var(--acc);outline-offset:1px}
+/* 言えた語は、隠す・ぼかし中でも見えるようにする（どこまで言えたかが分かる） */
+#script.hide .w.ok,#script.blur .w.ok{color:var(--ok);background:var(--okbg);filter:none}
+#script.hide .w.ng{color:transparent;background:var(--ngbg)}
+#liveBox{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+#progress{font-size:13px;color:var(--acc);font-weight:700;margin-bottom:2px}
+.hw{border-radius:4px;padding:0 1px}
+.hw.ok{color:var(--ok)}
+.hw.ex{color:var(--mute);text-decoration:line-through}
+.seg2{font-size:16px;line-height:1.7;background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:8px;overflow-wrap:anywhere}
+.seg2 .ok{background:var(--okbg);color:var(--ok);border-radius:4px}
+.seg2 .ng{background:var(--ngbg);color:var(--ng);border-radius:4px}
 /* プレーヤー */
 #seek{width:100%;accent-color:var(--acc);margin:4px 0}
 .times{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -68,12 +80,12 @@ section.on{display:block}
 #shadowBtn .dot{width:12px;height:12px;border-radius:50%;background:#fff}
 #shadowBtn.rec .dot{animation:bl 1s infinite}
 @keyframes bl{50%{opacity:.2}}
-#live{min-height:3.2em;margin-top:10px;font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+#live{min-height:1.6em;margin-top:2px;font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 #live i{color:var(--mute)}
-#result .score{font-size:40px;font-weight:800;color:var(--acc);line-height:1}
-#result .score small{font-size:16px;font-weight:600;color:var(--mute);margin-left:4px}
-#result .missed span{display:inline-block;background:var(--ngbg);color:var(--ng);border-radius:6px;padding:0 6px;margin:2px 4px 2px 0;font-size:14px}
-#result .heard{font-size:15px;background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}
+.result .score{font-size:40px;font-weight:800;color:var(--acc);line-height:1}
+.result .score small{font-size:16px;font-weight:600;color:var(--mute);margin-left:4px}
+.result .missed span{display:inline-block;background:var(--ngbg);color:var(--ng);border-radius:6px;padding:0 6px;margin:2px 4px 2px 0;font-size:14px}
+.result .heard{font-size:15px;background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}
 /* メモ */
 #memoIn{width:100%;min-height:60px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
 .memo{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
@@ -121,6 +133,11 @@ dialog h3{margin:0 0 6px}
       </h2>
       <div id="script"></div>
       <div class="mute" id="noScript" hidden>本文が未登録です。「教材」タブで本文を貼り付けると、シャドーイングの評価ができます。</div>
+      <div id="liveBox" hidden>
+        <div id="progress"></div>
+        <div class="mute">聞き取れたあなたの発話（緑＝本文と一致、取り消し線＝本文にない語）</div>
+        <div id="live"></div>
+      </div>
     </div>
 
     <div class="card">
@@ -147,8 +164,7 @@ dialog h3{margin:0 0 6px}
         <label class="mute"><input type="checkbox" id="autoReveal" checked> 終了後に本文を表示して答え合わせ</label>
       </div>
       <div class="mute" style="margin-top:4px">イヤホン推奨（スピーカーだと教材の音声まで拾ってしまいます）。</div>
-      <div id="live"></div>
-      <div id="result" hidden></div>
+      <div id="result" class="result" hidden></div>
     </div>
 
     <div class="card">
@@ -304,7 +320,7 @@ async function selectMat(id) {
   $('#noMat').hidden = !!cur; $('#practice').hidden = !cur;
   $('#title').textContent = cur ? cur.name : 'シャドーイング';
   A = B = null; looping = false; updAB();
-  $('#result').hidden = true; $('#live').innerHTML = '';
+  $('#result').hidden = true; $('#live').innerHTML = ''; $('#liveBox').hidden = true;
   if (url) URL.revokeObjectURL(url), url = null;
   if (!cur) return;
   if (cur.blob) { url = URL.createObjectURL(cur.blob); audio.src = url; audio.currentTime = cur.lastPos || 0; }
@@ -389,7 +405,7 @@ let rec = null, shadowing = false, finals = [], interim = '', shStart = 0, shFro
 $('#shadowBtn').onclick = () => shadowing ? stopShadow(true) : startShadow();
 function startShadow() {
   if (!SR) return toast('音声認識に対応していないブラウザです');
-  finals = []; interim = ''; $('#result').hidden = true; clearMarks(); renderLive();
+  finals = []; interim = ''; $('#result').hidden = true; clearMarks(); $('#liveBox').hidden = false; renderLive();
   shadowing = true; shFromT = audio.currentTime; shScriptMode = S.scriptMode; shStartedAt = Date.now();
   $('#shadowBtn').classList.add('rec'); $('#shadowLabel').textContent = '終了して評価する';
   startRec();
@@ -411,7 +427,24 @@ function startRec() {
   rec.onend = () => { if (interim.trim()) { finals.push(interim.trim()); interim = ''; } if (shadowing) { try { startRec(); } catch {} } };
   try { rec.start(); } catch {}
 }
-function renderLive() { $('#live').innerHTML = esc(finals.join(' ')) + (interim ? ' <i>' + esc(interim) + '</i>' : '') || '<span class="mute">（あなたの発話がここに文字で出ます）</span>'; }
+// 発話を本文と突き合わせて、本文側に「どこまで言えたか」をリアルタイムに表示する
+let liveTimer = 0;
+function renderLive() {
+  if (liveTimer) return;
+  liveTimer = setTimeout(() => { liveTimer = 0; drawLive(); }, 250);
+}
+function drawLive() {
+  const text = (finals.join(' ') + ' ' + interim).trim();
+  const c = compare(text, shFromT, audio.currentTime, false);
+  $('#live').innerHTML = c.heard.length ? heardHtml(c) : '<span class="mute">（話し始めると、ここに文字で出ます）</span>';
+  clearMarks();
+  if (c.reach < 0) { $('#progress').textContent = scriptTok.length ? '' : '本文が未登録のため照合できません'; return; }
+  const ws = document.querySelectorAll('#script .w');
+  for (let i = c.lo; i <= c.reach; i++) ws[i]?.classList.add(c.hit(i) ? 'ok' : 'skip');
+  ws[c.reach]?.classList.add('reach'); ws[c.reach]?.scrollIntoView({ block: 'nearest' });
+  $('#progress').textContent = `本文 ${scriptTok.length}語中 ${c.reach + 1}語目まで到達（一致 ${c.matchedTo}語）`;
+}
+const heardHtml = c => c.heard.map((t, j) => `<span class="hw ${c.hitB[j] ? 'ok' : 'ex'}">${esc(t.raw)}</span>`).join(' ');
 function stopShadow(evaluate) {
   if (!shadowing) return;
   shadowing = false; const r = rec; rec = null;
@@ -422,7 +455,7 @@ function stopShadow(evaluate) {
   // 最後の認識結果が届くのを少し待ってから評価する
   setTimeout(() => { if (interim.trim()) finals.push(interim.trim()), interim = ''; renderLive(); evaluateRun(); }, 900);
 }
-function clearMarks() { document.querySelectorAll('#script .w').forEach(w => w.classList.remove('ok', 'ng', 'out')); }
+function clearMarks() { document.querySelectorAll('#script .w').forEach(w => w.classList.remove('ok', 'ng', 'out', 'skip', 'reach')); }
 
 // 本文と認識結果を語単位で突き合わせる（最長共通部分列）
 function align(a, b) {
@@ -436,48 +469,67 @@ function align(a, b) {
   }
   return { hitA, hitB };
 }
+// 発話テキストと本文を比べる。expand=true のときは評価用に、言えなかった冒頭・末尾も範囲に含める
+function compare(text, fromT, toT, expand) {
+  const heard = tokens(text, cur?.lang).filter(t => t.n);
+  const N = scriptTok.length, dur = audio.duration || cur?.duration || 0;
+  const out = { heard, hitB: heard.map(() => false), lo: 0, hi: -1, reach: -1, matchedTo: 0, hit: () => false };
+  if (!N || !heard.length) return out;
+  // 再生した位置から本文の該当範囲をおおまかに推定し、前後に余裕を持たせて比べる
+  let s0 = 0, s1 = N;
+  if (dur > 0) { s0 = Math.max(0, Math.floor(fromT / dur * N) - 40); s1 = Math.min(N, Math.ceil(toT / dur * N) + 40); }
+  if ((s1 - s0) * heard.length > 6e6) s1 = Math.min(N, s0 + Math.floor(6e6 / heard.length));
+  const { hitA, hitB } = align(scriptTok.slice(s0, s1).map(t => t.n), heard.map(t => t.n));
+  out.hitB = hitB; out.hit = i => i >= s0 && i < s1 && hitA[i - s0];
+  const idx = hitA.map((h, i) => h ? i + s0 : -1).filter(i => i >= 0);
+  if (!idx.length) return out;
+  out.lo = idx[0]; out.hi = out.reach = idx[idx.length - 1]; out.matchedTo = idx.length;
+  // 推定はおおまかなので、広げるのは前後15語まで
+  if (expand && dur > 0) {
+    out.lo = Math.max(out.lo - 15, Math.min(out.lo, Math.round(fromT / dur * N)));
+    out.hi = Math.min(out.hi + 15, Math.max(out.hi, Math.min(N - 1, Math.round(toT / dur * N) - 1)));
+  }
+  return out;
+}
+const segHtml = seg => seg.map(([w, ok]) => `<span class="${ok ? 'ok' : 'ng'}">${esc(w)}</span>`).join(isCJK(cur?.lang) && !/^ko/.test(cur?.lang) ? '' : ' ');
 async function evaluateRun() {
   const heardText = finals.join(' ').trim();
-  const toT = audio.currentTime, dur = audio.duration || cur?.duration || 0;
+  const toT = audio.currentTime;
   const secs = Math.round((Date.now() - shStartedAt) / 1000);
-  const heard = tokens(heardText, cur?.lang).filter(t => t.n);
-  let score = null, matched = 0, total = 0, missed = [], lo = 0, hi = -1;
-  if (scriptTok.length && heard.length) {
-    // 再生した位置から本文の該当範囲をおおまかに推定し、前後に余裕を持たせて比べる
-    const N = scriptTok.length;
-    let s0 = 0, s1 = N;
-    if (dur > 0) { s0 = Math.max(0, Math.floor(shFromT / dur * N) - 40); s1 = Math.min(N, Math.ceil(toT / dur * N) + 40); }
-    if ((s1 - s0) * heard.length > 6e6) s1 = Math.min(N, s0 + Math.floor(6e6 / heard.length));
-    const a = scriptTok.slice(s0, s1).map(t => t.n), { hitA } = align(a, heard.map(t => t.n));
-    const idx = hitA.map((h, i) => h ? i : -1).filter(i => i >= 0);
-    if (idx.length) {
-      lo = s0 + idx[0]; hi = s0 + idx[idx.length - 1];
-      // 推定範囲の始め・終わりまで評価範囲を広げる（言えなかった冒頭や末尾も数える）
-      // （推定はおおまかなので、広げるのは前後15語まで）
-      if (dur > 0) { lo = Math.max(lo - 15, Math.min(lo, Math.round(shFromT / dur * N))); hi = Math.min(hi + 15, Math.max(hi, Math.min(N - 1, Math.round(toT / dur * N) - 1))); }
-      for (let i = lo; i <= hi; i++) {
-        const ok = i >= s0 && i < s1 && hitA[i - s0];
-        if (scriptTok[i].n) { total++; if (ok) matched++; else missed.push(scriptTok[i].raw); }
-      }
-      score = total ? Math.round(matched / total * 100) : 0;
-      document.querySelectorAll('#script .w').forEach(w => {
-        const i = +w.dataset.i; if (i < lo || i > hi) w.classList.add('out');
-        else w.classList.add(i >= s0 && i < s1 && hitA[i - s0] ? 'ok' : 'ng');
-      });
-      document.querySelector(`#script .w[data-i="${lo}"]`)?.scrollIntoView({ block: 'nearest' });
-    } else { score = 0; }
+  const c = compare(heardText, shFromT, toT, true);
+  let score = null, matched = 0, total = 0, missed = [], seg = [];
+  if (scriptTok.length && c.heard.length) {
+    for (let i = c.lo; i <= c.hi; i++) {
+      const ok = c.hit(i);
+      if (scriptTok[i].n) { total++; if (ok) matched++; else missed.push(scriptTok[i].raw); }
+      if (seg.length < 600) seg.push([scriptTok[i].raw, ok ? 1 : 0]);
+    }
+    score = total ? Math.round(matched / total * 100) : 0;
+    clearMarks();
+    document.querySelectorAll('#script .w').forEach(w => {
+      const i = +w.dataset.i; if (c.hi < 0 || i < c.lo || i > c.hi) w.classList.add('out'); else w.classList.add(c.hit(i) ? 'ok' : 'ng');
+    });
+    if (c.reach >= 0) document.querySelector(`#script .w[data-i="${c.reach}"]`)?.classList.add('reach');
   }
   if ($('#autoReveal').checked && S.scriptMode !== 'show') setScriptMode('show');
+  $('#live').innerHTML = c.heard.length ? heardHtml(c) : '<span class="mute">（認識された発話はありません）</span>';
+  $('#progress').textContent = c.reach >= 0 ? `本文 ${scriptTok.length}語中 ${c.reach + 1}語目まで到達` : '';
   const missedU = [...new Set(missed.map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, '')))].filter(Boolean);
-  const res = $('#result'); res.hidden = false;
-  res.innerHTML = `<div class="row" style="align-items:flex-end;margin-top:10px">
-      <div class="score">${score == null ? '—' : score + '<small>%</small>'}</div>
-      <div class="mute">${score == null ? (scriptTok.length ? '発話が認識されませんでした' : '本文がないため一致率は出せません') : `本文${total}語中 ${matched}語 一致`}<br>${fmt(shFromT)}–${fmt(toT)} ・ ${S.rate.toFixed(2)}x ・ 本文${{ show: '表示', blur: 'ぼかし', hide: '隠す' }[shScriptMode]}</div></div>
-    ${missedU.length ? `<div style="margin-top:8px" class="missed"><div class="mute">言えなかった語</div>${missedU.slice(0, 60).map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
-    ${heardText ? `<div class="heard"><span class="mute">認識されたあなたの発話</span><br>${esc(heardText)}</div>` : ''}`;
+  const heardMarks = c.heard.map((t, j) => [t.raw, c.hitB[j] ? 1 : 0]);
   const sess = { id: uid(), at: Date.now(), mid: cur?.id, name: cur?.name || '', from: shFromT, to: toT, rate: S.rate, scriptMode: shScriptMode,
-    score, matched, total, missed: missedU, heard: heardText, secs, lang: cur?.lang };
+    score, matched, total, missed: missedU, heard: heardText, heardMarks, seg, reach: c.reach + 1, scriptLen: scriptTok.length, secs, lang: cur?.lang };
+  const res = $('#result'); res.hidden = false; res.innerHTML = resultHtml(sess);
   if (heardText || secs >= 5) { await put('sessions', sess); toast('学習記録に保存しました'); }
+}
+// 結果表示（練習画面と記録の詳細で共通）
+function resultHtml(s) {
+  const hh = s.heardMarks ? s.heardMarks.map(([w, ok]) => `<span class="hw ${ok ? 'ok' : 'ex'}">${esc(w)}</span>`).join(' ') : esc(s.heard);
+  return `<div class="row" style="align-items:flex-end;margin-top:10px">
+      <div class="score">${s.score == null ? '—' : s.score + '<small>%</small>'}</div>
+      <div class="mute">${s.score == null ? (s.scriptLen || scriptTok.length ? '発話が認識されませんでした' : '本文がないため一致率は出せません') : `本文${s.total}語中 ${s.matched}語 一致`}${s.reach > 0 ? `・${s.scriptLen}語中 ${s.reach}語目まで到達` : ''}<br>${fmt(s.from)}–${fmt(s.to)} ・ ${(+s.rate).toFixed(2)}x ・ 本文${MODE[s.scriptMode] || ''}</div></div>
+    ${s.seg?.length ? `<div class="seg2"><span class="mute">本文（緑＝言えた／赤＝言えなかった）</span><br>${segHtml(s.seg)}</div>` : ''}
+    ${s.heard ? `<div class="seg2"><span class="mute">聞き取れたあなたの発話（取り消し線＝本文にない語）</span><br>${hh}</div>` : ''}
+    ${s.missed?.length ? `<div style="margin-top:8px" class="missed"><div class="mute">言えなかった語</div>${s.missed.slice(0, 60).map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}`;
 }
 
 /* ---------- 聞き取りメモ ---------- */
@@ -525,10 +577,8 @@ let logSel = null;
 $('#logBody').onclick = e => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return; const s = sessions.find(x => x.id === tr.dataset.id); logSel = s;
   $('#logDlgT').textContent = `${dshow(s.at)}　${s.name}`;
-  $('#logDlgB').innerHTML = `<p><b style="font-size:24px">${s.score == null ? '—' : s.score + '%'}</b> <span class="mute">${s.total ? `本文${s.total}語中 ${s.matched}語 一致` : ''} ・ ${fmt(s.from)}–${fmt(s.to)} ・ ${(+s.rate).toFixed(2)}x ・ 本文${MODE[s.scriptMode] || ''}</span></p>
-    ${s.missed?.length ? `<div class="mute">言えなかった語</div><p>${s.missed.map(esc).join(', ')}</p>` : ''}
-    <div class="mute">認識されたあなたの発話</div><p style="white-space:pre-wrap">${esc(s.heard) || '（なし）'}</p>
-    ${s.mid && mats.some(m => m.id === s.mid) ? `<button class="btn sm" id="logGo">この区間をもう一度練習</button>` : ''}`;
+  $('#logDlgB').innerHTML = `<div class="result">${resultHtml(s)}</div>
+    ${s.mid && mats.some(m => m.id === s.mid) ? `<button class="btn sm" id="logGo" style="margin-top:10px">この区間をもう一度練習</button>` : ''}`;
   $('#logDlg').showModal();
   $('#logGo') && ($('#logGo').onclick = async () => { $('#logDlg').close(); if (cur?.id !== s.mid) await selectMat(s.mid); audio.currentTime = s.from; A = s.from; B = s.to; updAB(); show('practice'); });
 };
