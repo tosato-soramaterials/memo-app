@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4e8c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="シャドーイング">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<title>シャドーイング</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1b1d21);--card:light-dark(#f4f6f9,#252830);--ink:light-dark(#1d1d1f,#ececec);--mute:light-dark(#6b7280,#9aa0aa);
+--line:light-dark(#dfe3ea,#353944);--acc:light-dark(#1f4e8c,#7fb4ff);--accbg:light-dark(#e6eef9,#22344f);
+--ok:light-dark(#0d7a3e,#5fd08f);--okbg:light-dark(#dcf5e6,#1d3a2a);--ng:light-dark(#c0362c,#ff8a80);--ngbg:light-dark(#fde4e1,#4a2522);--rec:#e0443e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;border-radius:10px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#app{max-width:760px;margin:0 auto;min-height:100%;padding:env(safe-area-inset-top) 0 calc(64px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px;padding:10px 14px;position:sticky;top:0;background:var(--bg);z-index:3;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;padding:10px 0 8px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:0}
+nav button.on{color:var(--acc);font-weight:700}
+nav svg,.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+section{display:none;padding:12px 14px 24px}
+section.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--mute);font-weight:700;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{padding:8px 14px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:700}
+.btn:disabled{opacity:.45}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border-radius:0;padding:5px 12px;font-size:13px;background:var(--bg)}
+.seg button.on{background:var(--acc);color:#fff}
+.mute{color:var(--mute);font-size:13px}
+.empty{color:var(--mute);text-align:center;padding:30px 10px;font-size:14px}
+/* 本文 */
+#script{font-size:18px;line-height:1.75;max-height:38vh;overflow:auto;overflow-wrap:anywhere;padding:2px}
+#script.hide .w{color:transparent;background:var(--line);border-radius:4px}
+#script.blur{filter:blur(6px);user-select:none}
+#script .w{padding:0 1px;border-radius:4px}
+#script .w.ok{background:var(--okbg);color:var(--ok)}
+#script .w.ng{background:var(--ngbg);color:var(--ng);text-decoration:underline wavy}
+#script .w.out{opacity:.45}
+#script.hide .w.ok,#script.hide .w.ng{color:transparent}
+/* プレーヤー */
+#seek{width:100%;accent-color:var(--acc);margin:4px 0}
+.times{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.ctl{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px}
+.ctl .r{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:700}
+#play{width:72px;height:72px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center}
+#play svg{width:32px;height:32px;fill:currentColor;stroke:none}
+#ab{font-variant-numeric:tabular-nums}
+/* シャドーイング */
+#shadowBtn{width:100%;padding:16px;font-size:18px;font-weight:700;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
+#shadowBtn.rec{background:var(--rec)}
+#shadowBtn .dot{width:12px;height:12px;border-radius:50%;background:#fff}
+#shadowBtn.rec .dot{animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.2}}
+#live{min-height:3.2em;margin-top:10px;font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+#live i{color:var(--mute)}
+#result .score{font-size:40px;font-weight:800;color:var(--acc);line-height:1}
+#result .score small{font-size:16px;font-weight:600;color:var(--mute);margin-left:4px}
+#result .missed span{display:inline-block;background:var(--ngbg);color:var(--ng);border-radius:6px;padding:0 6px;margin:2px 4px 2px 0;font-size:14px}
+#result .heard{font-size:15px;background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}
+/* メモ */
+#memoIn{width:100%;min-height:60px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.memo{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.memo .t{font-variant-numeric:tabular-nums;color:var(--acc);font-weight:700;font-size:14px;padding:2px 8px;border-radius:8px;background:var(--accbg);flex:none}
+.memo .x{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.memo .del{color:var(--mute);padding:2px 6px}
+/* 表 */
+.tbl{overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:var(--card);font-size:12px;color:var(--mute);position:sticky;top:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--mute)}
+/* 教材 */
+.mat{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:var(--card);margin-bottom:8px}
+.mat .n{flex:1}
+.mat .n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mat.cur{outline:2px solid var(--acc)}
+label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.inp{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+textarea.inp{min-height:180px;resize:vertical;line-height:1.5}
+dialog{border:0;border-radius:16px;padding:16px;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 10px 40px #0005}
+dialog::backdrop{background:#0006}
+dialog h3{margin:0 0 6px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;z-index:9;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.warn{background:var(--ngbg);color:var(--ng);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1 id="title">シャドーイング</h1><button class="btn sm" id="pickMat">教材を選ぶ</button></header>
+
+<!-- 練習 -->
+<section id="v-practice" class="on">
+  <div id="noMat" class="empty">まず「教材」タブで音声ファイルと本文（スクリプト）を登録してください。</div>
+  <div id="practice" hidden>
+    <div class="card">
+      <h2>本文<span class="sp"></span>
+        <span class="seg" id="scriptMode"><button data-m="show">表示</button><button data-m="blur">ぼかし</button><button data-m="hide">隠す</button></span>
+      </h2>
+      <div id="script"></div>
+      <div class="mute" id="noScript" hidden>本文が未登録です。「教材」タブで本文を貼り付けると、シャドーイングの評価ができます。</div>
+    </div>
+
+    <div class="card">
+      <input type="range" id="seek" min="0" max="0" step="0.1" value="0">
+      <div class="times"><span id="cur">0:00</span><span id="ab"></span><span id="dur">0:00</span></div>
+      <div class="ctl">
+        <button class="r" id="back">−5秒</button>
+        <button id="play" aria-label="再生"><svg viewBox="0 0 24 24" id="playIc"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+        <button class="r" id="fwd">+5秒</button>
+      </div>
+      <div class="row" style="justify-content:center">
+        <span class="mute">速度</span>
+        <button class="btn sm" id="slower">−</button><b id="rate" style="min-width:3.2em;text-align:center">1.00x</b><button class="btn sm" id="faster">＋</button>
+        <span style="width:8px"></span>
+        <button class="btn sm" id="setA">A</button><button class="btn sm" id="setB">B</button><button class="btn sm" id="loop">区間リピート</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>シャドーイング（音声認識で評価）</h2>
+      <div class="warn" id="srWarn" hidden></div>
+      <button id="shadowBtn"><span class="dot"></span><span id="shadowLabel">音声を流してシャドーイング開始</span></button>
+      <div class="row" style="margin-top:8px">
+        <label class="mute"><input type="checkbox" id="autoReveal" checked> 終了後に本文を表示して答え合わせ</label>
+      </div>
+      <div class="mute" style="margin-top:4px">イヤホン推奨（スピーカーだと教材の音声まで拾ってしまいます）。</div>
+      <div id="live"></div>
+      <div id="result" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2>聞き取りメモ<span class="sp"></span><span class="mute" style="font-weight:400">再生は止まりません</span></h2>
+      <textarea id="memoIn" placeholder="聞き取れた語句を入力（キーボードのマイクで音声入力も可）。Enterで時刻付きで保存"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn sm pri" id="memoSave">保存</button><span class="mute" id="memoStamp"></span></div>
+      <div id="memos" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 記録 -->
+<section id="v-log">
+  <div class="stats" id="stats"></div>
+  <div class="row" style="margin-bottom:10px"><b style="flex:1">学習記録</b><button class="btn sm" id="csv">CSVで書き出す</button></div>
+  <div class="tbl"><table><thead><tr><th>日時</th><th>教材</th><th>一致率</th><th>本文</th><th>速度</th><th>区間</th><th>時間</th></tr></thead><tbody id="logBody"></tbody></table></div>
+  <div class="mute" style="margin-top:8px">行をタップすると、聞き取れなかった語と認識結果を確認できます。</div>
+</section>
+
+<!-- 教材 -->
+<section id="v-mat">
+  <button class="btn pri" id="addMat" style="width:100%;margin-bottom:12px">＋ 教材を追加（音声＋本文）</button>
+  <div id="mats"></div>
+  <div class="card" style="margin-top:16px">
+    <h2>データ</h2>
+    <div class="row"><button class="btn sm" id="backup">記録・本文をバックアップ</button><button class="btn sm" id="restore">復元</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+    <div class="mute" style="margin-top:6px">データはこの端末の中だけに保存されます（音声ファイルはバックアップに含みません）。</div>
+  </div>
+</section>
+</div>
+
+<nav>
+  <button data-v="practice" class="on"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>練習</button>
+  <button data-v="log"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M4 14h16M10 9v11"/></svg>記録</button>
+  <button data-v="mat"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>教材</button>
+</nav>
+
+<dialog id="matDlg"><form method="dialog" id="matForm">
+  <h3 id="matDlgT">教材を追加</h3>
+  <label class="f">タイトル</label><input class="inp" id="mName" required>
+  <label class="f">音声ファイル（mp3・m4a・wav・mp4 など）</label><input class="inp" type="file" id="mFile" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg">
+  <div class="mute" id="mFileNow"></div>
+  <label class="f">本文（スクリプト）を貼り付け</label><textarea class="inp" id="mScript" placeholder="Paste the transcript here..."></textarea>
+  <label class="f">言語（音声認識用）</label>
+  <select class="inp" id="mLang"><option value="en-US">英語（アメリカ）</option><option value="en-GB">英語（イギリス）</option><option value="en-AU">英語（オーストラリア）</option><option value="fr-FR">フランス語</option><option value="de-DE">ドイツ語</option><option value="zh-CN">中国語</option><option value="ko-KR">韓国語</option><option value="ja-JP">日本語</option></select>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" value="cancel" formnovalidate>キャンセル</button><button class="btn pri" value="ok">保存</button></div>
+</form></dialog>
+
+<dialog id="logDlg"><h3 id="logDlgT"></h3><div id="logDlgB"></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn sm" id="logDel" style="color:var(--ng)">この記録を削除</button><button class="btn" id="logClose">閉じる</button></div>
+</dialog>
+
+<audio id="audio" preload="metadata"></audio>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); }
+
+/* ---------- 保存（IndexedDB） ---------- */
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('shadowing', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('materials', { keyPath: 'id' });
+      d.createObjectStore('memos', { keyPath: 'id' }).createIndex('mid', 'mid');
+      d.createObjectStore('sessions', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+const tx = (st, mode, fn) => new Promise((res, rej) => {
+  const t = db.transaction(st, mode); const s = t.objectStore(st); const out = fn(s);
+  t.oncomplete = () => res(out && 'result' in out ? out.result : out); t.onerror = () => rej(t.error);
+});
+const getAll = st => tx(st, 'readonly', s => s.getAll());
+const put = (st, v) => tx(st, 'readwrite', s => s.put(v));
+const del = (st, k) => tx(st, 'readwrite', s => s.delete(k));
+
+/* ---------- 状態 ---------- */
+const audio = $('#audio');
+let mats = [], cur = null, url = null, memos = [], sessions = [];
+const S = JSON.parse(localStorage.getItem('sh-settings') || '{}');
+S.scriptMode ??= 'show'; S.rate ??= 1;
+const saveS = () => localStorage.setItem('sh-settings', JSON.stringify(S));
+let A = null, B = null, looping = false;
+
+/* ---------- 画面切替 ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+function show(v) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'log') renderLog(); if (v === 'mat') renderMats();
+  scrollTo(0, 0);
+}
+$('#pickMat').onclick = () => show('mat');
+
+/* ---------- 本文 ---------- */
+// 比較用に語を正規化（小文字・記号除去・数字は英単語に）
+const NUM = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+const norm = w => {
+  w = w.toLowerCase().replace(/[’‘`]/g, "'").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/[^\p{L}\p{N}']/gu, '');
+  if (/^\d+$/.test(w) && +w <= 20) w = NUM[+w];
+  return w;
+};
+// 日本語・中国語は空白で区切れないので1文字ずつ比べる
+const isCJK = l => /^(ja|zh|ko)/.test(l || '');
+function tokens(text, lang) {
+  if (isCJK(lang) && !/^ko/.test(lang)) return [...text.replace(/[\s\p{P}\p{S}]/gu, '')].map(c => ({ raw: c, n: c }));
+  return text.split(/\s+/).filter(Boolean).map(raw => ({ raw, n: norm(raw) }));
+}
+let scriptTok = [];
+function renderScript() {
+  const box = $('#script'); const txt = cur?.script || '';
+  $('#noScript').hidden = !!txt.trim();
+  if (isCJK(cur?.lang) && !/^ko/.test(cur.lang)) {
+    scriptTok = [];
+    box.innerHTML = [...txt].map(c => {
+      if (/[\s\p{P}\p{S}]/u.test(c)) return c === '\n' ? '<br>' : esc(c);
+      scriptTok.push({ raw: c, n: c }); return `<span class="w" data-i="${scriptTok.length - 1}">${esc(c)}</span>`;
+    }).join('');
+  } else {
+    scriptTok = []; let h = '';
+    for (const part of txt.split(/(\s+)/)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) { h += part.includes('\n') ? '<br>'.repeat(Math.min(2, part.split('\n').length - 1)) : ' '; continue; }
+      scriptTok.push({ raw: part, n: norm(part) });
+      h += `<span class="w" data-i="${scriptTok.length - 1}">${esc(part)}</span>`;
+    }
+    box.innerHTML = h;
+  }
+  setScriptMode(S.scriptMode, false);
+}
+function setScriptMode(m, save = true) {
+  S.scriptMode = m; if (save) saveS();
+  $('#script').classList.toggle('hide', m === 'hide'); $('#script').classList.toggle('blur', m === 'blur');
+  document.querySelectorAll('#scriptMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+}
+document.querySelectorAll('#scriptMode button').forEach(b => b.onclick = () => setScriptMode(b.dataset.m));
+
+/* ---------- 教材 ---------- */
+async function loadMats() { mats = (await getAll('materials')).sort((a, b) => b.added - a.added); }
+async function selectMat(id) {
+  stopShadow(false);
+  cur = mats.find(m => m.id === id) || null;
+  localStorage.setItem('sh-cur', cur?.id || '');
+  $('#noMat').hidden = !!cur; $('#practice').hidden = !cur;
+  $('#title').textContent = cur ? cur.name : 'シャドーイング';
+  A = B = null; looping = false; updAB();
+  $('#result').hidden = true; $('#live').innerHTML = '';
+  if (url) URL.revokeObjectURL(url), url = null;
+  if (!cur) return;
+  if (cur.blob) { url = URL.createObjectURL(cur.blob); audio.src = url; audio.currentTime = cur.lastPos || 0; }
+  else audio.removeAttribute('src');
+  audio.playbackRate = S.rate; $('#rate').textContent = S.rate.toFixed(2) + 'x';
+  renderScript(); await loadMemos();
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: cur.name, artist: 'シャドーイング' });
+}
+function renderMats() {
+  $('#mats').innerHTML = mats.length ? mats.map(m => `<div class="mat ${m.id === cur?.id ? 'cur' : ''}" data-id="${m.id}">
+    <div class="n"><b>${esc(m.name)}</b><span class="mute">${m.blob ? esc(m.fileName || '音声') : '音声なし'} ・ 本文${m.script?.trim() ? tokens(m.script, m.lang).length + '語' : 'なし'} ・ ${esc(m.lang)}</span></div>
+    <button class="btn sm" data-a="use">練習</button><button class="btn sm" data-a="edit">編集</button><button class="btn sm" data-a="del" style="color:var(--ng)">削除</button></div>`).join('')
+    : '<div class="empty">教材がまだありません。</div>';
+}
+$('#mats').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const id = b.closest('.mat').dataset.id; const m = mats.find(x => x.id === id);
+  if (b.dataset.a === 'use') { await selectMat(id); show('practice'); }
+  if (b.dataset.a === 'edit') openMat(m);
+  if (b.dataset.a === 'del' && confirm(`「${m.name}」を削除しますか？（学習記録は残ります）`)) {
+    await del('materials', id); for (const x of (await getAll('memos')).filter(x => x.mid === id)) await del('memos', x.id);
+    await loadMats(); if (cur?.id === id) await selectMat(mats[0]?.id); renderMats();
+  }
+};
+let editing = null;
+$('#addMat').onclick = () => openMat(null);
+function openMat(m) {
+  editing = m; $('#matDlgT').textContent = m ? '教材を編集' : '教材を追加';
+  $('#mName').value = m?.name || ''; $('#mScript').value = m?.script || ''; $('#mLang').value = m?.lang || 'en-US'; $('#mFile').value = '';
+  $('#mFileNow').textContent = m?.blob ? `現在の音声：${m.fileName}（変更する場合だけ選び直してください）` : '';
+  $('#matDlg').showModal();
+}
+$('#mFile').onchange = () => { const f = $('#mFile').files[0]; if (f && !$('#mName').value) $('#mName').value = f.name.replace(/\.[^.]+$/, ''); };
+$('#matDlg').addEventListener('close', async () => {
+  if ($('#matDlg').returnValue !== 'ok') return;
+  const f = $('#mFile').files[0];
+  const m = editing ? { ...editing } : { id: uid(), added: Date.now(), lastPos: 0 };
+  m.name = $('#mName').value.trim() || f?.name || '無題'; m.script = $('#mScript').value; m.lang = $('#mLang').value;
+  if (f) { m.blob = f; m.fileName = f.name; m.lastPos = 0; }
+  try { await put('materials', m); } catch (err) { alert('保存できませんでした：' + err); return; }
+  navigator.storage?.persist?.();
+  await loadMats(); await selectMat(m.id); renderMats(); show('practice'); toast('保存しました');
+});
+
+/* ---------- プレーヤー ---------- */
+const playIc = { play: '<path d="M7 4.5v15l13-7.5z"/>', pause: '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' };
+audio.onplay = audio.onpause = () => { $('#playIc').innerHTML = audio.paused ? playIc.play : playIc.pause; };
+audio.onloadedmetadata = () => { $('#seek').max = audio.duration || 0; $('#dur').textContent = fmt(audio.duration); if (cur && !cur.duration) { cur.duration = audio.duration; put('materials', cur); } };
+let lastSave = 0;
+audio.ontimeupdate = () => {
+  const t = audio.currentTime;
+  if (!seeking) $('#seek').value = t; $('#cur').textContent = fmt(t);
+  if (looping && A != null && B != null && t >= B) audio.currentTime = A;
+  if (cur && Date.now() - lastSave > 3000) { lastSave = Date.now(); cur.lastPos = t; put('materials', cur); }
+};
+audio.onended = () => { if (looping && A != null) { audio.currentTime = A; audio.play(); } else if (shadowing) stopShadow(true); };
+let seeking = false;
+$('#seek').oninput = () => { seeking = true; $('#cur').textContent = fmt($('#seek').value); };
+$('#seek').onchange = () => { audio.currentTime = +$('#seek').value; seeking = false; };
+const skip = d => { audio.currentTime = Math.max(0, Math.min((audio.duration || 0), audio.currentTime + d)); };
+$('#play').onclick = () => { if (!audio.src) return toast('この教材には音声がありません'); audio.paused ? audio.play() : audio.pause(); };
+$('#back').onclick = () => skip(-5); $('#fwd').onclick = () => skip(5);
+function setRate(r) { S.rate = Math.round(Math.min(2, Math.max(0.5, r)) * 100) / 100; audio.playbackRate = S.rate; $('#rate').textContent = S.rate.toFixed(2) + 'x'; saveS(); }
+$('#slower').onclick = () => setRate(S.rate - 0.05); $('#faster').onclick = () => setRate(S.rate + 0.05);
+function updAB() {
+  $('#ab').textContent = A != null ? `A ${fmt(A)}${B != null ? ' – B ' + fmt(B) : ''}` : '';
+  $('#setA').classList.toggle('on', A != null); $('#setB').classList.toggle('on', B != null); $('#loop').classList.toggle('on', looping);
+}
+$('#setA').onclick = () => { A = A == null ? audio.currentTime : null; if (A == null) B = null, looping = false; updAB(); };
+$('#setB').onclick = () => { if (A == null) return toast('先にAを押してください'); B = B == null && audio.currentTime > A ? audio.currentTime : null; if (B == null) looping = false; updAB(); };
+$('#loop').onclick = () => { if (A == null || B == null) return toast('A と B を押して区間を決めてください'); looping = !looping; if (looping) { audio.currentTime = A; audio.play(); } updAB(); };
+if ('mediaSession' in navigator) {
+  const ms = navigator.mediaSession;
+  ms.setActionHandler('play', () => audio.play()); ms.setActionHandler('pause', () => audio.pause());
+  try { ms.setActionHandler('seekbackward', () => skip(-5)); ms.setActionHandler('seekforward', () => skip(5));
+        ms.setActionHandler('previoustrack', () => skip(-5)); ms.setActionHandler('nexttrack', () => skip(5)); } catch {}
+}
+
+/* ---------- シャドーイング（音声認識） ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { $('#srWarn').hidden = false; $('#srWarn').textContent = 'このブラウザは音声認識に対応していません。Android は Chrome、PC は Chrome か Edge で開いてください。'; }
+let rec = null, shadowing = false, finals = [], interim = '', shStart = 0, shFromT = 0, shScriptMode = 'show', shStartedAt = 0;
+$('#shadowBtn').onclick = () => shadowing ? stopShadow(true) : startShadow();
+function startShadow() {
+  if (!SR) return toast('音声認識に対応していないブラウザです');
+  finals = []; interim = ''; $('#result').hidden = true; clearMarks(); renderLive();
+  shadowing = true; shFromT = audio.currentTime; shScriptMode = S.scriptMode; shStartedAt = Date.now();
+  $('#shadowBtn').classList.add('rec'); $('#shadowLabel').textContent = '終了して評価する';
+  startRec();
+  if (audio.src) { looping = looping && A != null && B != null; audio.play().catch(() => {}); }
+}
+function startRec() {
+  rec = new SR(); rec.lang = cur?.lang || 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.onresult = e => {
+    interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i]; if (r.isFinal) finals.push(r[0].transcript.trim()); else interim += r[0].transcript;
+    }
+    renderLive();
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('マイクの使用が許可されていません'); stopShadow(false); }
+  };
+  // Android では無音が続くと認識が止まるので、練習中は自動で再開する
+  rec.onend = () => { if (interim.trim()) { finals.push(interim.trim()); interim = ''; } if (shadowing) { try { startRec(); } catch {} } };
+  try { rec.start(); } catch {}
+}
+function renderLive() { $('#live').innerHTML = esc(finals.join(' ')) + (interim ? ' <i>' + esc(interim) + '</i>' : '') || '<span class="mute">（あなたの発話がここに文字で出ます）</span>'; }
+function stopShadow(evaluate) {
+  if (!shadowing) return;
+  shadowing = false; const r = rec; rec = null;
+  try { r?.stop(); } catch {}
+  audio.pause();
+  $('#shadowBtn').classList.remove('rec'); $('#shadowLabel').textContent = '音声を流してシャドーイング開始';
+  if (!evaluate) return;
+  // 最後の認識結果が届くのを少し待ってから評価する
+  setTimeout(() => { if (interim.trim()) finals.push(interim.trim()), interim = ''; renderLive(); evaluateRun(); }, 900);
+}
+function clearMarks() { document.querySelectorAll('#script .w').forEach(w => w.classList.remove('ok', 'ng', 'out')); }
+
+// 本文と認識結果を語単位で突き合わせる（最長共通部分列）
+function align(a, b) {
+  const n = a.length, m = b.length, W = m + 1, L = new Uint16Array((n + 1) * W);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i * W + j] = a[i] === b[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+  const hitA = new Array(n).fill(false), hitB = new Array(m).fill(false);
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (a[i] === b[j]) { hitA[i] = hitB[j] = true; i++; j++; }
+    else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) i++; else j++;
+  }
+  return { hitA, hitB };
+}
+async function evaluateRun() {
+  const heardText = finals.join(' ').trim();
+  const toT = audio.currentTime, dur = audio.duration || cur?.duration || 0;
+  const secs = Math.round((Date.now() - shStartedAt) / 1000);
+  const heard = tokens(heardText, cur?.lang).filter(t => t.n);
+  let score = null, matched = 0, total = 0, missed = [], lo = 0, hi = -1;
+  if (scriptTok.length && heard.length) {
+    // 再生した位置から本文の該当範囲をおおまかに推定し、前後に余裕を持たせて比べる
+    const N = scriptTok.length;
+    let s0 = 0, s1 = N;
+    if (dur > 0) { s0 = Math.max(0, Math.floor(shFromT / dur * N) - 40); s1 = Math.min(N, Math.ceil(toT / dur * N) + 40); }
+    if ((s1 - s0) * heard.length > 6e6) s1 = Math.min(N, s0 + Math.floor(6e6 / heard.length));
+    const a = scriptTok.slice(s0, s1).map(t => t.n), { hitA } = align(a, heard.map(t => t.n));
+    const idx = hitA.map((h, i) => h ? i : -1).filter(i => i >= 0);
+    if (idx.length) {
+      lo = s0 + idx[0]; hi = s0 + idx[idx.length - 1];
+      // 推定範囲の始め・終わりまで評価範囲を広げる（言えなかった冒頭や末尾も数える）
+      // （推定はおおまかなので、広げるのは前後15語まで）
+      if (dur > 0) { lo = Math.max(lo - 15, Math.min(lo, Math.round(shFromT / dur * N))); hi = Math.min(hi + 15, Math.max(hi, Math.min(N - 1, Math.round(toT / dur * N) - 1))); }
+      for (let i = lo; i <= hi; i++) {
+        const ok = i >= s0 && i < s1 && hitA[i - s0];
+        if (scriptTok[i].n) { total++; if (ok) matched++; else missed.push(scriptTok[i].raw); }
+      }
+      score = total ? Math.round(matched / total * 100) : 0;
+      document.querySelectorAll('#script .w').forEach(w => {
+        const i = +w.dataset.i; if (i < lo || i > hi) w.classList.add('out');
+        else w.classList.add(i >= s0 && i < s1 && hitA[i - s0] ? 'ok' : 'ng');
+      });
+      document.querySelector(`#script .w[data-i="${lo}"]`)?.scrollIntoView({ block: 'nearest' });
+    } else { score = 0; }
+  }
+  if ($('#autoReveal').checked && S.scriptMode !== 'show') setScriptMode('show');
+  const missedU = [...new Set(missed.map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, '')))].filter(Boolean);
+  const res = $('#result'); res.hidden = false;
+  res.innerHTML = `<div class="row" style="align-items:flex-end;margin-top:10px">
+      <div class="score">${score == null ? '—' : score + '<small>%</small>'}</div>
+      <div class="mute">${score == null ? (scriptTok.length ? '発話が認識されませんでした' : '本文がないため一致率は出せません') : `本文${total}語中 ${matched}語 一致`}<br>${fmt(shFromT)}–${fmt(toT)} ・ ${S.rate.toFixed(2)}x ・ 本文${{ show: '表示', blur: 'ぼかし', hide: '隠す' }[shScriptMode]}</div></div>
+    ${missedU.length ? `<div style="margin-top:8px" class="missed"><div class="mute">言えなかった語</div>${missedU.slice(0, 60).map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
+    ${heardText ? `<div class="heard"><span class="mute">認識されたあなたの発話</span><br>${esc(heardText)}</div>` : ''}`;
+  const sess = { id: uid(), at: Date.now(), mid: cur?.id, name: cur?.name || '', from: shFromT, to: toT, rate: S.rate, scriptMode: shScriptMode,
+    score, matched, total, missed: missedU, heard: heardText, secs, lang: cur?.lang };
+  if (heardText || secs >= 5) { await put('sessions', sess); toast('学習記録に保存しました'); }
+}
+
+/* ---------- 聞き取りメモ ---------- */
+let memoT = null;
+$('#memoIn').addEventListener('input', () => {
+  if (memoT == null && $('#memoIn').value.trim()) { memoT = Math.max(0, audio.currentTime - 2); $('#memoStamp').textContent = '⏱ ' + fmt(memoT) + ' の位置で保存します'; }
+  if (!$('#memoIn').value.trim()) { memoT = null; $('#memoStamp').textContent = ''; }
+});
+$('#memoIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); saveMemo(); } });
+$('#memoSave').onclick = saveMemo;
+async function saveMemo() {
+  const text = $('#memoIn').value.trim(); if (!text || !cur) return;
+  await put('memos', { id: uid(), mid: cur.id, t: memoT ?? audio.currentTime, text, created: Date.now() });
+  $('#memoIn').value = ''; memoT = null; $('#memoStamp').textContent = ''; await loadMemos();
+}
+async function loadMemos() {
+  memos = (await getAll('memos')).filter(m => m.mid === cur?.id).sort((a, b) => a.t - b.t);
+  $('#memos').innerHTML = memos.map(m => `<div class="memo" data-id="${m.id}"><button class="t" data-t="${m.t}">${fmt(m.t)}</button><div class="x">${esc(m.text)}</div><button class="del" aria-label="削除">✕</button></div>`).join('');
+}
+$('#memos').onclick = async e => {
+  const t = e.target.closest('.t'); if (t) { audio.currentTime = Math.max(0, +t.dataset.t - 1); audio.play(); return; }
+  const d = e.target.closest('.del'); if (d && confirm('このメモを削除しますか？')) { await del('memos', d.closest('.memo').dataset.id); loadMemos(); }
+};
+
+/* ---------- 学習記録 ---------- */
+const dkey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dshow = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const MODE = { show: '表示', blur: 'ぼかし', hide: '隠す' };
+async function renderLog() {
+  sessions = (await getAll('sessions')).sort((a, b) => b.at - a.at);
+  const today = dkey(Date.now()), wk = Date.now() - 6 * 864e5;
+  const min = arr => Math.round(arr.reduce((s, x) => s + (x.secs || 0), 0) / 60);
+  const days = new Set(sessions.map(s => dkey(s.at))); let streak = 0;
+  for (let d = new Date(); ; d.setDate(d.getDate() - 1)) { if (days.has(dkey(d))) streak++; else if (dkey(d) !== today) break; }
+  const recent = sessions.filter(s => s.score != null).slice(0, 10);
+  const avg = recent.length ? Math.round(recent.reduce((s, x) => s + x.score, 0) / recent.length) : null;
+  $('#stats').innerHTML = [[min(sessions.filter(s => dkey(s.at) === today)) + '分', '今日'], [min(sessions.filter(s => s.at >= wk)) + '分', '直近7日'],
+    [streak + '日', '連続'], [avg == null ? '—' : avg + '%', '直近10回の平均']].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('#logBody').innerHTML = sessions.length ? sessions.map(s => `<tr class="click" data-id="${s.id}"><td>${dshow(s.at)}</td><td style="max-width:10em;overflow:hidden;text-overflow:ellipsis">${esc(s.name)}</td>
+    <td class="num"><b>${s.score == null ? '—' : s.score + '%'}</b></td><td>${MODE[s.scriptMode] || ''}</td><td class="num">${(+s.rate).toFixed(2)}x</td>
+    <td class="num">${fmt(s.from)}–${fmt(s.to)}</td><td class="num">${fmt(s.secs)}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty">まだ記録がありません</td></tr>';
+}
+let logSel = null;
+$('#logBody').onclick = e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return; const s = sessions.find(x => x.id === tr.dataset.id); logSel = s;
+  $('#logDlgT').textContent = `${dshow(s.at)}　${s.name}`;
+  $('#logDlgB').innerHTML = `<p><b style="font-size:24px">${s.score == null ? '—' : s.score + '%'}</b> <span class="mute">${s.total ? `本文${s.total}語中 ${s.matched}語 一致` : ''} ・ ${fmt(s.from)}–${fmt(s.to)} ・ ${(+s.rate).toFixed(2)}x ・ 本文${MODE[s.scriptMode] || ''}</span></p>
+    ${s.missed?.length ? `<div class="mute">言えなかった語</div><p>${s.missed.map(esc).join(', ')}</p>` : ''}
+    <div class="mute">認識されたあなたの発話</div><p style="white-space:pre-wrap">${esc(s.heard) || '（なし）'}</p>
+    ${s.mid && mats.some(m => m.id === s.mid) ? `<button class="btn sm" id="logGo">この区間をもう一度練習</button>` : ''}`;
+  $('#logDlg').showModal();
+  $('#logGo') && ($('#logGo').onclick = async () => { $('#logDlg').close(); if (cur?.id !== s.mid) await selectMat(s.mid); audio.currentTime = s.from; A = s.from; B = s.to; updAB(); show('practice'); });
+};
+$('#logClose').onclick = () => $('#logDlg').close();
+$('#logDel').onclick = async () => { if (!confirm('この記録を削除しますか？')) return; await del('sessions', logSel.id); $('#logDlg').close(); renderLog(); };
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+$('#csv').onclick = () => {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [['日時', '教材', '開始', '終了', '速度', '本文', '一致率(%)', '一致語数', '本文語数', '練習時間(秒)', '言えなかった語', '認識結果']]
+    .concat(sessions.map(s => [new Date(s.at).toLocaleString('ja-JP'), s.name, fmt(s.from), fmt(s.to), s.rate, MODE[s.scriptMode], s.score ?? '', s.matched, s.total, s.secs, (s.missed || []).join(' '), s.heard]));
+  download(`shadowing-${dkey(Date.now())}.csv`, '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv');
+};
+
+/* ---------- バックアップ ---------- */
+$('#backup').onclick = async () => {
+  const m = (await getAll('materials')).map(({ blob, ...x }) => x);
+  download(`shadowing-backup-${dkey(Date.now())}.json`, JSON.stringify({ v: 1, materials: m, memos: await getAll('memos'), sessions: await getAll('sessions') }), 'application/json');
+};
+$('#restore').onclick = () => $('#restoreFile').click();
+$('#restoreFile').onchange = async () => {
+  const f = $('#restoreFile').files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); const have = new Map((await getAll('materials')).map(m => [m.id, m]));
+    for (const m of d.materials || []) await put('materials', { ...m, blob: have.get(m.id)?.blob, fileName: have.get(m.id)?.fileName || m.fileName });
+    for (const m of d.memos || []) await put('memos', m);
+    for (const s of d.sessions || []) await put('sessions', s);
+    await loadMats(); renderMats(); toast('復元しました（音声ファイルは各教材の「編集」から選び直してください）');
+  } catch (e) { alert('復元できませんでした：' + e.message); }
+  $('#restoreFile').value = '';
+};
+
+/* ---------- 起動 ---------- */
+(async () => {
+  db = await openDB(); await loadMats();
+  await selectMat(localStorage.getItem('sh-cur') || mats[0]?.id);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>
