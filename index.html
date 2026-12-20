@@ -82,6 +82,9 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #ed ul.chk li[data-done]::before{background:var(--accbg);border-color:var(--accbg)}
 #ed ul.chk li[data-done]::after{content:"";position:absolute;left:8px;top:8px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 #ed ul.chk li[data-done]{color:var(--mute)}
+#ed img{display:block;max-width:100%;height:auto;margin:8px 0;border-radius:8px}
+#ed img:not([src]){width:240px;height:160px;background:var(--selm)}
+#ed img.sel{outline:3px solid var(--acc)}
 #ed:empty::before{content:"メモを入力";color:var(--mute)}
 #ro{display:none;background:var(--selm);padding:10px 16px;font-size:14px;text-align:center}
 #ro button{color:var(--acc);font-weight:600;padding:4px 10px}
@@ -168,6 +171,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
    <button class="ib" data-cmd="outdent" aria-label="インデントを戻す（Shift+Tab）" title="インデントを戻す（Shift+Tab）"><svg viewBox="0 0 24 24"><path d="M11 6h9M11 12h9M11 18h9M7 9l-3 3 3 3"/></svg></button>
    <button class="ib" data-cmd="indent" aria-label="インデント（Tab）" title="インデント（Tab）"><svg viewBox="0 0 24 24"><path d="M11 6h9M11 12h9M11 18h9M4 9l3 3-3 3"/></svg></button>
    <button class="ib" id="chk" aria-label="チェックリスト" title="チェックリスト"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M11 7h9M11 17h9"/></svg></button>
+   <button class="ib" id="imgBtn" aria-label="画像を挿入" title="画像を挿入"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
+   <input type="file" id="imgFile" accept="image/*" multiple hidden>
    <span class="sep"></span>
    <select id="mv" aria-label="フォルダに移動"></select>
    <span class="grow"></span>
@@ -198,7 +203,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* ---------- sanitize ---------- */
-const CFG={ALLOWED_TAGS:['p','div','br','b','strong','i','em','u','s','strike','h1','h2','h3','ul','ol','li','span','blockquote'],ALLOWED_ATTR:['class','data-done']};
+const CFG={ALLOWED_TAGS:['p','div','br','b','strong','i','em','u','s','strike','h1','h2','h3','ul','ol','li','span','blockquote','img'],ALLOWED_ATTR:['class','data-done','data-img']};
 function clean(html){
  if(window.DOMPurify)return DOMPurify.sanitize(html||'',CFG);
  const t=new DOMParser().parseFromString(html||'','text/html').body.innerText||'';
@@ -291,7 +296,7 @@ async function signedIn(user){
  const b=document.createElement('button');b.textContent='ログアウト';b.onclick=async()=>{await sb.auth.signOut();location.reload()};
  $('#note').append(s,b);
  showAcct(user.email||'ログイン中');
- await pull();cleanupCopies();push();subscribe();
+ await pull();cleanupCopies();push();pushImages();hydrate();subscribe();
 }
 function showAcct(email){
  const a=$('#acct');a.innerHTML='';
@@ -357,6 +362,76 @@ async function flush(id){
 }
 window.addEventListener('pagehide',()=>{for(const id of [...dirty])flush(id)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const id of [...dirty])flush(id)});
+
+/* ---------- images: 端末内(IndexedDB)に保存し、Supabase Storage で同期 ---------- */
+const IMG_OK=/^[a-z0-9]{6,40}$/;
+const imgDB=new Promise(res=>{
+ try{const r=indexedDB.open('memo-images',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('img');
+  r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}
+});
+async function idb(mode,fn){const db=await imgDB;if(!db)return null;return new Promise(res=>{const tx=db.transaction('img',mode);const q=fn(tx.objectStore('img'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=tx.onabort=()=>res(null)})}
+const imgGet=id=>idb('readonly',s=>s.get(id));
+const imgPut=(id,blob)=>idb('readwrite',s=>s.put(blob,id));
+const imgURL={};  // id -> object URL
+const imgUp=new Set(LS.get('memo-img-pending',[]));
+const imgPath=id=>me+'/'+id+'.jpg';
+function htmlOf(){const c=ed.cloneNode(true);c.querySelectorAll('img').forEach(i=>{i.removeAttribute('src');i.classList.remove('sel');if(!i.className)i.removeAttribute('class')});return c.innerHTML}
+async function shrink(file){
+ const MAX=1600;
+ let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){bmp=await new Promise((ok,ng)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ng;i.src=URL.createObjectURL(file)})}
+ const w0=bmp.width,h0=bmp.height,k=Math.min(1,MAX/Math.max(w0,h0));
+ const cv=document.createElement('canvas');cv.width=Math.round(w0*k);cv.height=Math.round(h0*k);
+ const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bmp,0,0,cv.width,cv.height);
+ return new Promise(ok=>cv.toBlob(ok,'image/jpeg',.85));
+}
+async function addImages(files){
+ setStatus('画像を追加中…');
+ for(const f of files){
+  try{
+   const blob=await shrink(f),id=uid();
+   await imgPut(id,blob);imgURL[id]=URL.createObjectURL(blob);
+   document.execCommand('insertHTML',false,'<img data-img="'+id+'"><div><br></div>');
+   imgUp.add(id);LS.set('memo-img-pending',[...imgUp]);
+  }catch(e){setStatus('この画像は読み込めませんでした');}
+ }
+ hydrate();edited();pushImages();
+ setStatus(pending.size?'同期中…':'');
+}
+let imgPushing=false;
+async function pushImages(){
+ if(!sb||!me||imgPushing||!imgUp.size||!navigator.onLine)return;
+ imgPushing=true;
+ for(const id of [...imgUp]){
+  const b=await imgGet(id);
+  if(!b){imgUp.delete(id);continue}
+  const {error}=await sb.storage.from('images').upload(imgPath(id),b,{upsert:true,contentType:'image/jpeg'});
+  if(error){imgPushing=false;LS.set('memo-img-pending',[...imgUp]);setTimeout(pushImages,10000);return}
+  imgUp.delete(id);LS.set('memo-img-pending',[...imgUp]);
+ }
+ imgPushing=false;
+}
+const imgLoading=new Set();
+async function loadImg(id){
+ if(imgURL[id])return imgURL[id];
+ let b=await imgGet(id);
+ if(!b&&sb&&me&&navigator.onLine&&!imgLoading.has(id)){
+  imgLoading.add(id);
+  const {data}=await sb.storage.from('images').download(imgPath(id));
+  imgLoading.delete(id);
+  if(data){b=data;imgPut(id,b)}
+ }
+ if(!b)return null;
+ return imgURL[id]=URL.createObjectURL(b);
+}
+function hydrate(){
+ ed.querySelectorAll('img').forEach(async i=>{
+  const id=i.dataset.img;
+  if(!id||!IMG_OK.test(id)){i.remove();return}
+  if(i.getAttribute('src'))return;
+  const u=await loadImg(id);if(u&&i.isConnected)i.src=u;
+ });
+}
 
 /* ---------- derived ---------- */
 function textOf(el){return (el.innerText||'').replace(/ /g,' ')}
@@ -431,7 +506,7 @@ function renderMain(){
  $('#meta').textContent=new Date(n.updated).toLocaleString('ja-JP',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
 }
 function renderAll(){renderFolders();renderList();renderMain()}
-function loadEditor(){const n=notes[cur];ed.innerHTML=n?clean(n.html):''}
+function loadEditor(){const n=notes[cur];ed.innerHTML=n?clean(n.html):'';hydrate()}
 
 /* ---------- actions ---------- */
 function openNote(id,focus){
@@ -449,7 +524,7 @@ function newNote(){
 let rq=0;
 function edited(){
  const n=notes[cur];if(!n||n.deleted)return;
- n.html=ed.innerHTML;n.text=textOf(ed);n.updated=Date.now();
+ n.html=htmlOf();n.text=textOf(ed);n.updated=Date.now();
  touch(cur);
  if(!rq){rq=requestAnimationFrame(()=>{rq=0;renderList()})}
  $('#meta').textContent=new Date(n.updated).toLocaleString('ja-JP',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -535,9 +610,44 @@ ed.addEventListener('click',e=>{
 });
 ed.addEventListener('paste',e=>{
  e.preventDefault();
+ if(ed.contentEditable!=='true')return;
+ const files=[...(e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type));
+ if(files.length){addImages(files);return}
  const h=e.clipboardData.getData('text/html'),t=e.clipboardData.getData('text/plain');
- if(h&&window.DOMPurify)document.execCommand('insertHTML',false,clean(h));
+ if(h&&window.DOMPurify){const d=document.createElement('div');d.innerHTML=clean(h);d.querySelectorAll('img').forEach(i=>i.remove());document.execCommand('insertHTML',false,d.innerHTML)}
  else document.execCommand('insertText',false,t);
+});
+ed.addEventListener('dragover',e=>{if([...(e.dataTransfer.items||[])].some(i=>i.kind==='file'))e.preventDefault()});
+ed.addEventListener('drop',e=>{
+ const files=[...(e.dataTransfer.files||[])].filter(f=>/^image\//.test(f.type));
+ if(!files.length||ed.contentEditable!=='true')return;
+ e.preventDefault();
+ const r=document.caretRangeFromPoint?document.caretRangeFromPoint(e.clientX,e.clientY):null;
+ if(r){const s=getSelection();s.removeAllRanges();s.addRange(r)}
+ addImages(files);
+});
+$('#imgBtn').addEventListener('mousedown',e=>e.preventDefault());
+let imgRange=null;
+$('#imgBtn').onclick=()=>{
+ if(ed.contentEditable!=='true')return;
+ const s=getSelection();imgRange=s.rangeCount&&ed.contains(s.anchorNode)?s.getRangeAt(0).cloneRange():null;
+ $('#imgFile').click();
+};
+$('#imgFile').onchange=e=>{
+ const files=[...e.target.files];e.target.value='';if(!files.length)return;
+ ed.focus();const s=getSelection();s.removeAllRanges();
+ if(imgRange)s.addRange(imgRange);else placeEnd();
+ addImages(files);
+};
+/* 画像をタップで選択→Delete/Backspaceで削除 */
+ed.addEventListener('click',e=>{
+ ed.querySelectorAll('img.sel').forEach(i=>i.classList.remove('sel'));
+ if(e.target.tagName==='IMG'&&ed.contentEditable==='true'){e.target.classList.add('sel');const r=document.createRange();r.selectNode(e.target);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+});
+ed.addEventListener('keydown',e=>{
+ const im=ed.querySelector('img.sel');if(!im)return;
+ if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();im.remove();edited()}
+ else im.classList.remove('sel');
 });
 function closest(sel){const s=getSelection();if(!s.rangeCount)return null;let n=s.anchorNode;if(n&&n.nodeType===3)n=n.parentNode;return n&&n.closest&&ed.contains(n)?n.closest(sel):null}
 document.querySelectorAll('#tools [data-cmd],#fmtMenu [data-blk]').forEach(b=>{
@@ -612,7 +722,7 @@ function cleanupCopies(){  // 旧版の不具合で増えた「競合コピー�
 }
 {const f=Object.values(notes).filter(inView).sort((a,b)=>b.updated-a.updated)[0];if(f&&innerWidth>=700){cur=f.id;loadEditor()}}
 renderAll();
-window.addEventListener('online',()=>{setStatus('');push();pull()});
+window.addEventListener('online',()=>{setStatus('');push();pull();pushImages();hydrate()});
 window.addEventListener('offline',()=>setStatus('オフライン（あとで同期します）'));
 if(!navigator.onLine)setStatus('オフライン（あとで同期します）');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull();push()}});
