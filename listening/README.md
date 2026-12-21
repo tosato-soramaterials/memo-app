@@ -7,6 +7,11 @@
 - 番組の取得は Netlify Function（`netlify/functions/feed.mjs`、URL は `/api/feed`）が中継する。ブラウザから直接 RSS を読めない（CORS）ため
 - 聴いた位置・記録・番組リストは端末内（IndexedDB）に保存。「番組」タブの「記録を書き出す／読み込む」で端末間を移せる
 
+## チャンネル
+- おまかせ（ランダム）: 時間・レベル・トピック・新しさで選んでランダム再生
+- 今日のニュースまとめ: NPR News Now、Marketplace Morning Report、WSJ Tech News Briefing、T-Minus Space-Cyber Briefing、Equity（TechCrunch）、BBC Global News、Defense & Aerospace Report、The Indicator、BBC Business Daily の最新回（3日以内）を、この順に1本ずつ流す
+- 関連ニュース: 最近2週間の全番組から、選んだトピックのキーワード（space, satellite, defense, radar, spectrum, startup など）がタイトル・説明に入った回を選ぶ。「番組」タブで追加キーワードを入れられる
+
 ## スマホ・iPad で使う
 - Android は Chrome、iPhone / iPad は Safari で開き、「ホーム画面に追加」する（初回は画面に案内が出る）
 - ポッドキャストは画面を消しても再生が続き、ロック画面から再生・停止・10秒戻し・30秒送り・次へが使える

@@ -180,14 +180,17 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
   </div>
 
   <div class="card" id="setup">
+    <div class="lbl">チャンネル</div>
+    <div class="chips" id="chChips"></div>
     <div class="lbl">いま聴ける時間</div>
     <div class="chips" id="timeChips"></div>
-    <div class="lbl">レベル</div>
-    <div class="chips" id="lvChips"></div>
-    <div class="lbl">トピック</div>
-    <div class="chips" id="topicChips"></div>
-    <div class="lbl">新しさ</div>
-    <div class="chips" id="freshChips"></div>
+    <div class="ch-mix"><div class="lbl">レベル</div>
+    <div class="chips" id="lvChips"></div></div>
+    <div class="ch-topic"><div class="lbl">トピック</div>
+    <div class="chips" id="topicChips"></div></div>
+    <div class="ch-mix"><div class="lbl">新しさ</div>
+    <div class="chips" id="freshChips"></div></div>
+    <div class="mute" id="chNote" style="margin-top:8px"></div>
     <div style="margin-top:14px"><button class="btn pri big" id="bStart"><svg class="i"><use href="#i-shuffle"/></svg><span id="startTxt">ランダムで聴く</span></button></div>
     <div class="mute" id="poolTxt" style="margin-top:6px;text-align:center"></div>
   </div>
@@ -224,6 +227,8 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
     <h2>設定</h2>
     <div class="lbl">1日の目標（分）</div>
     <input type="number" id="goalIn" min="5" max="600" step="5">
+    <div class="lbl">関連ニュースの追加キーワード（英語・カンマ区切り）</div>
+    <input type="text" id="kwIn" placeholder="例: aerogel, carbon nanotube, thermal insulation">
     <div class="lbl">長い回しかないとき</div>
     <div class="chips" id="midChips"></div>
     <div class="lbl">ランダム再生に YouTube を混ぜる</div>
@@ -312,6 +317,30 @@ const DEFAULTS = [
   { name: 'Y Combinator（YouTube）', yt: '@ycombinator', topics: ['startup'], level: 3 },
 ];
 
+// 毎日のニュース番組（「今日のニュースまとめ」で上から順に流す）。id は既存の端末にも後から足せるよう固定
+const NEWS = [
+  { id: 'n0', name: 'NPR News Now（毎時ヘッドライン）', feed: 'https://feeds.npr.org/500005/podcast.xml', topics: ['general'], level: 2 },
+  { id: 'n1', name: 'Marketplace Morning Report', feed: 'https://feeds.publicradio.org/public_feeds/marketplace-morning-report', topics: ['biz'], level: 2 },
+  { id: 'n2', name: 'WSJ Tech News Briefing', feed: 'https://video-api.shdsvc.dowjones.io/api/podcasts/the%20wall%20street%20journal%20tech%20talk/feed', topics: ['tech', 'startup'], level: 2 },
+  { id: 'n3', name: 'T-Minus Space-Cyber Briefing', feed: 'https://rss.pdrl.fm/2efb39/feeds.megaphone.fm/t-minus-space-daily', topics: ['space', 'security'], level: 3 },
+  { id: 'n4', name: 'Equity (TechCrunch)', feed: 'https://feeds.megaphone.fm/YFL6537156961', topics: ['startup'], level: 3 },
+  { id: 'n5', name: 'Global News Podcast (BBC)', feed: 'https://podcasts.files.bbci.co.uk/p02nq0gn.rss', topics: ['security', 'general'], level: 2 },
+  { id: 'n6', name: 'Defense & Aerospace Report', feed: 'https://feeds.soundcloud.com/users/soundcloud:users:276288852/sounds.rss', topics: ['security', 'space'], level: 3 },
+].map(n => ({ ...n, news: true }));
+// 既存の番組のうち、毎日配信でまとめにも入れるもの
+const DAILY_NAMES = ['The Indicator from Planet Money', 'Business Daily (BBC)'];
+// 「関連ニュース」で拾うキーワード（選んでいるトピックの分だけ使う）
+const KEYWORDS = {
+  biz: ['economy', 'market', 'earnings', 'tariff', 'inflation', 'trade', 'supply chain', 'manufacturing', 'industry', 'investor'],
+  startup: ['startup', 'start-up', 'venture', 'vc', 'funding', 'raises', 'ipo', 'founder', 'unicorn', 'seed round', 'series a', 'acquisition', 'deep tech'],
+  space: ['space', 'satellite', 'orbit', 'launch', 'rocket', 'nasa', 'jaxa', 'esa', 'spacex', 'blue origin', 'moon', 'lunar', 'mars', 'starship', 'spacecraft', 'starlink', 'space force'],
+  security: ['defense', 'defence', 'security', 'military', 'pentagon', 'nato', 'army', 'navy', 'air force', 'missile', 'drone', 'china', 'taiwan', 'japan', 'ukraine', 'cyber', 'intelligence', 'deterrence'],
+  rf: ['radio', 'radar', 'spectrum', 'wireless', '5g', '6g', 'antenna', 'electromagnetic', 'rf', 'frequency', 'satcom', 'jamming', 'electronic warfare', 'microwave', 'stealth'],
+  tech: ['ai', 'semiconductor', 'chip', 'chips', 'materials', 'battery', 'quantum', 'aerospace', 'aviation', 'aircraft', 'evtol', 'robot', 'nuclear', 'energy'],
+  general: [],
+};
+const CHANNELS = { mix: 'おまかせ（ランダム）', digest: '今日のニュースまとめ', related: '関連ニュース' };
+
 // ---------- 保存（IndexedDB） ----------
 const db = new Promise((ok, ng) => { const r = indexedDB.open('listening', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
 const idb = {
@@ -324,7 +353,7 @@ const eps = {};            // 番組ID → 回の一覧
 let prog = {};             // 回キー → {pos, dur, done, last, sec}
 let star = {};             // 回キー → 追加日時
 let log = {};              // 'YYYY-MM-DD' → 秒
-let set = { time: 5, levels: [1, 2], topics: Object.keys(TOPICS), fresh: 'mix', speed: 1, goal: 30, mid: true, ytVideo: 'small', ytMix: false, hideInstall: false };
+let set = { time: 5, levels: [1, 2], topics: Object.keys(TOPICS), fresh: 'mix', speed: 1, goal: 30, mid: true, ytVideo: 'small', ytMix: false, hideInstall: false, ch: 'mix', kw: '' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -411,7 +440,58 @@ function wpick(arr, w) {
   for (let i = 0; i < arr.length; i++) if ((r -= ws[i]) <= 0) return arr[i];
   return arr[arr.length - 1];
 }
+// 今日のニュースまとめ: 各ニュース番組の最新回（3日以内）を決まった順に1本ずつ
+function digestList() {
+  const cut = Date.now() - 3 * 864e5, out = [];
+  for (const s of sources) {
+    if (!s.on || !(s.news || DAILY_NAMES.includes(s.name)) || (!set.ytMix && s.yt)) continue;
+    const e = (eps[s.id] || []).reduce((a, b) => (!a || b.date > a.date ? b : a), null);
+    if (e && e.date > cut) out.push(e);
+  }
+  return out.sort((a, b) => order(a) - order(b));
+}
+function order(e) { const i = NEWS.findIndex(n => n.id === e.src); return i < 0 ? 50 : i; }
+// 関連ニュース: 最近2週間の回のうち、選んだトピックのキーワードがタイトル・説明に入っているもの
+let kwRe = null, kwKey = '';
+function kwRegex() {
+  const words = [...set.topics.flatMap(t => KEYWORDS[t] || []), ...set.kw.split(/[,、\n]/).map(w => w.trim().toLowerCase()).filter(Boolean)];
+  const key = words.join('|');
+  if (key !== kwKey) { kwKey = key; kwRe = words.length ? new RegExp('\\b(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')s?\\b', 'gi') : null; }
+  return kwRe;
+}
+function relScore(e) {
+  const re = kwRegex(); if (!re) return 0;
+  const t = (e.title.match(re) || []).length, d = (String(e.desc || '').match(re) || []).length;
+  return t * 3 + Math.min(d, 4);
+}
+function relatedList() {
+  const cut = Date.now() - 14 * 864e5, out = [];
+  for (const s of sources) {
+    if (!s.on || (!set.ytMix && s.yt)) continue;
+    for (const e of eps[s.id] || []) if (e.date > cut && relScore(e) > 0) out.push(e);
+  }
+  return out;
+}
+function channelPool() {
+  if (set.ch === 'digest') return digestList();
+  if (set.ch === 'related') return relatedList();
+  return candidates();
+}
+const fitsIn = (e, remaining) => e.dur >= 60 && remaining && e.dur <= remaining * 1.1;
 function choose(remaining, avoid) {
+  const unheard = e => !prog[keyOf(e)]?.done && !avoid.has(keyOf(e));
+  if (set.ch === 'digest') {
+    const l = digestList().filter(unheard);
+    if (!l.length) return null;
+    // 順番どおり。ただし時間が足りないときは、収まる回を先に
+    return remaining && !fitsIn(l[0], remaining) && l.some(e => fitsIn(e, remaining)) ? l.find(e => fitsIn(e, remaining)) : l[0];
+  }
+  if (set.ch === 'related') {
+    let l = relatedList().filter(unheard);
+    if (!l.length) return null;
+    if (remaining && l.some(e => fitsIn(e, remaining)) && Math.random() < 0.7) l = l.filter(e => fitsIn(e, remaining));
+    return wpick(l, e => relScore(e) * ((Date.now() - e.date) < 2 * 864e5 ? 3 : (Date.now() - e.date) < 7 * 864e5 ? 2 : 1));
+  }
   let pool = candidates().filter(e => !prog[keyOf(e)]?.done && !avoid.has(keyOf(e)));
   if (!pool.length) return null;
   // 「ミックス」は新着と過去回を半々で
@@ -443,7 +523,7 @@ function choose(remaining, avoid) {
 function startPos(e, remaining) {
   const p = prog[keyOf(e)];
   if (p?.pos > 30 && (!e.dur || p.pos < e.dur - 60)) return [p.pos, '続き']; // 続きから
-  if (set.mid && remaining && e.dur && e.dur > remaining * 1.5)
+  if (set.mid && set.ch !== 'digest' && remaining && e.dur && e.dur > remaining * 1.5)
     return [Math.floor(e.dur * (0.08 + Math.random() * 0.62)), '途中']; // 長い回は途中から（冒頭の広告や前置きを避ける）
   return [0, ''];
 }
@@ -479,7 +559,7 @@ function remaining() { return S.limit ? Math.max(0, S.limit - S.used) : 0; }
 function playNext() {
   savePos();
   const e = choose(remaining(), S.played);
-  if (!e) { toast(candidates().length ? 'この条件の音源はすべて聴き終えました' : '音源がまだありません。番組タブで更新してください'); stopSession(); return; }
+  if (!e) { toast(channelPool().length ? (set.ch === 'digest' ? '今日のニュースはすべて聴き終えました' : 'この条件の音源はすべて聴き終えました') : '音源がまだありません。番組タブで更新してください'); stopSession(); return; }
   playEp(e);
 }
 async function playEp(e, at) {
@@ -621,7 +701,7 @@ $('#bMore5').onclick = () => { if (S.limit) { S.limit += 300; toast('5分延長�
 $('#bDesc').onclick = () => $('#npDesc').classList.toggle('on');
 $('#npStar').onclick = () => { if (!S.cur) return; toggleStar(keyOf(S.cur)); $('#npStar').classList.toggle('on', !!star[keyOf(S.cur)]); };
 $('#bStart').onclick = () => {
-  if (!candidates().length) { toast(refreshing ? '番組を読み込み中です。少し待ってください' : 'この条件に合う番組がありません'); return; }
+  if (!channelPool().length) { toast(refreshing ? '番組を読み込み中です。少し待ってください' : set.ch === 'digest' ? '3日以内のニュースがまだ読み込まれていません' : 'この条件に合う音源がありません'); return; }
   startSession(set.time);
 };
 $('#bAgain').onclick = () => startSession(set.time);
@@ -635,18 +715,24 @@ function chipGroup(el, items, isOn, onClick) {
 }
 function toggleIn(arr, v) { const i = arr.indexOf(v); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(v); }
 function renderSetup() {
+  chipGroup($('#chChips'), Object.entries(CHANNELS), v => v === set.ch, v => { set.ch = v; saveSoon(); renderSetup(); });
+  document.querySelectorAll('.ch-mix').forEach(x => x.style.display = set.ch === 'mix' ? '' : 'none');
+  document.querySelectorAll('.ch-topic').forEach(x => x.style.display = set.ch === 'digest' ? 'none' : '');
+  $('#chNote').textContent = { mix: '', digest: 'NPR・Marketplace・WSJ・BBC・T-Minus・TechCrunch・Defense & Aerospace Report などの最新回（3日以内）を順番に流します', related: '最近2週間の全番組から、選んだトピックのキーワード（space, satellite, defense, radar, startup など）を含む回を選びます' }[set.ch];
   chipGroup($('#timeChips'), TIMES, v => +v === set.time, v => { set.time = +v; saveSoon(); renderSetup(); });
   $('#timeChips').querySelectorAll('.chip').forEach(b => b.classList.add('time'));
   chipGroup($('#lvChips'), Object.entries(LEVELS), v => set.levels.includes(+v), v => { toggleIn(set.levels, +v); saveSoon(); renderSetup(); });
   chipGroup($('#topicChips'), Object.entries(TOPICS), v => set.topics.includes(v), v => { toggleIn(set.topics, v); saveSoon(); renderSetup(); });
   chipGroup($('#freshChips'), Object.entries(FRESH), v => v === set.fresh, v => { set.fresh = v; saveSoon(); renderSetup(); });
-  $('#startTxt').textContent = set.time ? `${fmtMin(set.time * 60)}ランダムで聴く` : 'ランダムで聴き続ける';
+  const what = { mix: 'ランダムで', digest: 'ニュースまとめを', related: '関連ニュースを' }[set.ch];
+  $('#startTxt').textContent = set.time ? `${fmtMin(set.time * 60)}${what}聴く` : `${what}聴き続ける`;
   renderPool();
 }
 function renderPool() {
-  const c = candidates(), left = c.filter(e => !prog[keyOf(e)]?.done).length;
+  const c = channelPool(), left = c.filter(e => !prog[keyOf(e)]?.done).length;
   const fit = set.time ? c.filter(e => e.dur >= 60 && e.dur <= set.time * 66).length : 0;
-  $('#poolTxt').textContent = c.length ? `対象 ${left}本` + (set.time ? `（うち${set.time}分以内に収まる回 ${fit}本。長い回は途中から流します）` : '') : (refreshing ? '番組を読み込んでいます…' : 'この条件に合う音源がありません');
+  $('#poolTxt').textContent = set.ch === 'digest' && c.length ? `未聴のニュース ${left}本（${c.length}番組）。時間が来たら区切りで止めます`
+    : c.length ? `対象 ${left}本` + (set.time ? `（うち${set.time}分以内に収まる回 ${fit}本。長い回は途中から流します）` : '') : (refreshing ? '番組を読み込んでいます…' : 'この条件に合う音源がありません');
 }
 function renderToday() {
   const s = log[day()] || 0, g = set.goal * 60;
@@ -750,11 +836,12 @@ $('#bAddYt').onclick = () => { const v = $('#addYt').value.trim(); if (!v) retur
 $('#bAddRss').onclick = () => { const v = $('#addRss').value.trim(); if (!/^https?:\/\//.test(v)) { toast('http から始まる URL を入れてください'); return; } $('#addRss').value = ''; addSource({ name: new URL(v).hostname, feed: v }); };
 
 function renderSettings() {
-  $('#goalIn').value = set.goal;
+  $('#goalIn').value = set.goal; $('#kwIn').value = set.kw;
   chipGroup($('#midChips'), [['1', '途中から流す'], ['0', '最初から流す']], v => +v === +set.mid, v => { set.mid = v === '1'; saveSoon(); renderSettings(); });
   chipGroup($('#ytMixChips'), [['0', '混ぜない（画面オフでも途切れない）'], ['1', '混ぜる']], v => +v === +set.ytMix, v => { set.ytMix = v === '1'; saveSoon(); renderSettings(); renderPool(); });
   chipGroup($('#ytChips'), [['small', '小さく表示'], ['full', '大きく表示']], v => v === set.ytVideo, v => { set.ytVideo = v; saveSoon(); renderSettings(); if (S.kind === 'yt') $('#yt').className = v === 'small' ? 'on small' : 'on'; });
 }
+$('#kwIn').onchange = () => { set.kw = $('#kwIn').value; saveSoon(); renderPool(); };
 $('#goalIn').onchange = () => { set.goal = Math.max(5, +$('#goalIn').value || 30); saveSoon(); renderToday(); };
 $('#bExport').onclick = () => {
   const blob = new Blob([JSON.stringify({ app: 'listening', v: 1, sources, prog, star, log, set }, null, 1)], { type: 'application/json' });
@@ -771,7 +858,7 @@ $('#importF').onchange = async () => {
 };
 $('#bReset').onclick = async () => {
   if (!confirm('番組リストを初期状態に戻します（聴いた記録は残ります）。よろしいですか？')) return;
-  sources = DEFAULTS.map((d, i) => ({ id: 'd' + i, on: true, ...structuredClone(d) })); await saveSources();
+  sources = [...DEFAULTS.map((d, i) => ({ id: 'd' + i, on: true, ...structuredClone(d) })), ...NEWS.map(n => ({ on: true, ...structuredClone(n) }))]; await saveSources();
   for (const s of sources) eps[s.id] = await idb.get('eps:' + s.id) || undefined;
   renderSrc(); refreshAll(); toast('初期状態に戻しました');
 };
@@ -833,6 +920,7 @@ async function boot2() {
   sources = await idb.get('sources') || DEFAULTS.map((d, i) => ({ id: 'd' + i, on: true, ...structuredClone(d) }));
   prog = await idb.get('prog') || {}; star = await idb.get('star') || {}; log = await idb.get('log') || {};
   set = { ...set, ...(await idb.get('set') || {}) };
+  if (!set.newsAdded) { for (const n of NEWS) if (!sources.some(x => x.id === n.id)) sources.push({ on: true, ...structuredClone(n) }); set.newsAdded = true; saveSoon(); }
   await saveSources();
   await boot2();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
