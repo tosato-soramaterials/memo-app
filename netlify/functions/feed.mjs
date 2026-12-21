@@ -108,7 +108,9 @@ async function youtube(id) {
   if (!/^UC[\w-]{22}$/.test(id)) {
     const handle = id.replace(/^https?:\/\/(www\.|m\.)?youtube\.com\//, '').replace(/^\/?/, '');
     const page = await getText('https://www.youtube.com/' + (handle.startsWith('@') || handle.startsWith('channel/') || handle.startsWith('c/') ? handle : '@' + handle));
-    const m = page.match(/"(?:externalId|channelId)":"(UC[\w-]{22})"/) || page.match(/channel\/(UC[\w-]{22})/);
+    // ページには関連チャンネルの ID も並ぶので、そのチャンネル自身を指す canonical / externalId を先に見る
+    const m = page.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/)
+      || page.match(/"externalId":"(UC[\w-]{22})"/) || page.match(/itemprop="identifier" content="(UC[\w-]{22})"/);
     if (!m) throw new Error('チャンネルが見つかりませんでした');
     id = m[1];
   }
