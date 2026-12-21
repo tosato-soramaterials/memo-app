@@ -137,6 +137,12 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
     <div class="goal"><div><div class="mute">今日聴いた時間</div><b id="todayMin">0分</b> <span class="mute" id="goalTxt"></span></div><div class="bar"><i id="goalBar" style="width:0"></i></div></div>
   </div>
 
+  <div class="card" id="install" style="display:none">
+    <h2>ホーム画面に追加すると使いやすくなります<span class="sp"></span><button class="ib" id="bInstallX" title="閉じる" style="width:28px;height:28px"><svg class="i"><use href="#i-x"/></svg></button></h2>
+    <div id="installTxt" style="font-size:14px"></div>
+    <button class="btn pri" id="bInstall" style="margin-top:8px;display:none">ホーム画面に追加</button>
+  </div>
+
   <div class="card" id="player">
     <div class="np">
       <img id="npImg" alt="">
@@ -148,6 +154,7 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
       <button class="ib star" id="npStar" title="あとで聴くに入れる"><svg class="i"><use href="#i-star"/></svg></button>
     </div>
     <div id="yt"><div id="ytp"></div></div>
+    <div class="mute" id="ytNote" style="display:none;margin-top:6px">YouTube は画面を消すと止まります。画面を消して聴くときは「次へ」でポッドキャストに切り替えてください</div>
     <div class="seek"><span id="curT">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置"><span id="durT">--:--</span></div>
     <div class="ctl">
       <button id="bBack" title="10秒戻る"><svg class="i"><use href="#i-back"/></svg>10</button>
@@ -219,6 +226,9 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
     <input type="number" id="goalIn" min="5" max="600" step="5">
     <div class="lbl">長い回しかないとき</div>
     <div class="chips" id="midChips"></div>
+    <div class="lbl">ランダム再生に YouTube を混ぜる</div>
+    <div class="chips" id="ytMixChips"></div>
+    <div class="mute" style="margin-top:4px">YouTube は画面を消すと止まるため、既定では混ぜません。ストックからは選んで再生できます</div>
     <div class="lbl">YouTube の映像</div>
     <div class="chips" id="ytChips"></div>
     <div class="lbl">データ</div>
@@ -314,7 +324,7 @@ const eps = {};            // 番組ID → 回の一覧
 let prog = {};             // 回キー → {pos, dur, done, last, sec}
 let star = {};             // 回キー → 追加日時
 let log = {};              // 'YYYY-MM-DD' → 秒
-let set = { time: 5, levels: [1, 2], topics: Object.keys(TOPICS), fresh: 'mix', speed: 1, goal: 30, mid: true, ytVideo: 'small' };
+let set = { time: 5, levels: [1, 2], topics: Object.keys(TOPICS), fresh: 'mix', speed: 1, goal: 30, mid: true, ytVideo: 'small', ytMix: false, hideInstall: false };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -384,7 +394,7 @@ async function refreshAll(force) {
 
 // ---------- 選曲 ----------
 function candidates(filter = set) {
-  const ok = new Set(sources.filter(s => s.on && filter.levels.includes(s.level) && s.topics.some(t => filter.topics.includes(t))).map(s => s.id));
+  const ok = new Set(sources.filter(s => s.on && (set.ytMix || !s.yt) && filter.levels.includes(s.level) && s.topics.some(t => filter.topics.includes(t))).map(s => s.id));
   const out = [];
   for (const id of ok) for (const e of eps[id] || []) out.push(e);
   return out;
@@ -537,7 +547,8 @@ function savePos() {
 }
 function fadeOutThen(fn) {
   if (S.kind === 'yt') { let v = 100; const iv = setInterval(() => { v -= 10; yt?.setVolume(Math.max(v, 0)); if (v <= 0) { clearInterval(iv); fn(); yt?.setVolume(100); } }, 250); return; }
-  const v0 = au.volume; const iv = setInterval(() => { au.volume = Math.max(0, au.volume - v0 / 12); if (au.volume <= 0.01) { clearInterval(iv); fn(); au.volume = v0; } }, 250);
+  // iPhone / iPad は音量をページから変えられない（常に 1）ので、12 回で必ず止める
+  const v0 = au.volume; let n = 0; const iv = setInterval(() => { n++; au.volume = Math.max(0, v0 * (1 - n / 12)); if (n >= 12) { clearInterval(iv); fn(); au.volume = v0; } }, 250);
 }
 function finish() {
   const listened = (log[day()] || 0) - (S.startLog || 0);
@@ -555,17 +566,21 @@ function stopSession() {
 }
 
 // 1秒ごと: 聴いた時間を数え、時間がきたら止める
-setInterval(() => {
+// 画面を消すとタイマーが間引かれることがあるので、前回からの実時間で数える
+let lastTick = Date.now(), lastSave = 0;
+function tick() {
+  const now = Date.now(), dt = Math.min(120, (now - lastTick) / 1000); lastTick = now;
   if (!S.on || !S.cur) return;
-  if (playing()) {
-    S.used++; log[day()] = (log[day()] || 0) + 1;
-    const p = prog[keyOf(S.cur)]; p.sec = (p.sec || 0) + 1;
-    if (S.used % 5 === 0) savePos();
+  if (playing() && dt > 0) {
+    S.used += dt; log[day()] = (log[day()] || 0) + dt;
+    const p = prog[keyOf(S.cur)]; p.sec = (p.sec || 0) + dt;
+    if (now - lastSave > 5000) { lastSave = now; savePos(); }
     if (S.limit && S.used >= S.limit && !S.finishing) { S.finishing = true; finish(); setTimeout(() => S.finishing = false, 4000); }
-    if (S.used % 15 === 0) renderToday();
   }
-  renderTime();
-}, 1000);
+  if (!document.hidden) { renderTime(); renderToday(); }
+}
+setInterval(tick, 1000);
+au.addEventListener('timeupdate', tick);
 
 function renderTime() {
   const t = curTime(), d = curDur();
@@ -582,6 +597,7 @@ function renderNow(e, src) {
   $('#npTitle').textContent = e.title;
   $('#npTags').innerHTML = (src.topics || []).map(t => `<span class="tag">${TOPICS[t]}</span>`).join('') + `<span class="tag lv">${LEVELS[src.level] || ''}</span>` + (e.dur ? `<span class="tag lv">${fmtMin(e.dur)}</span>` : '') + (e.yt ? '<span class="tag lv">YouTube</span>' : '');
   $('#npDesc').textContent = e.desc || '（説明なし）';
+  $('#ytNote').style.display = e.yt ? '' : 'none';
   $('#npStar').classList.toggle('on', !!star[keyOf(e)]);
   renderTime();
 }
@@ -736,6 +752,7 @@ $('#bAddRss').onclick = () => { const v = $('#addRss').value.trim(); if (!/^http
 function renderSettings() {
   $('#goalIn').value = set.goal;
   chipGroup($('#midChips'), [['1', '途中から流す'], ['0', '最初から流す']], v => +v === +set.mid, v => { set.mid = v === '1'; saveSoon(); renderSettings(); });
+  chipGroup($('#ytMixChips'), [['0', '混ぜない（画面オフでも途切れない）'], ['1', '混ぜる']], v => +v === +set.ytMix, v => { set.ytMix = v === '1'; saveSoon(); renderSettings(); renderPool(); });
   chipGroup($('#ytChips'), [['small', '小さく表示'], ['full', '大きく表示']], v => v === set.ytVideo, v => { set.ytVideo = v; saveSoon(); renderSettings(); if (S.kind === 'yt') $('#yt').className = v === 'small' ? 'on small' : 'on'; });
 }
 $('#goalIn').onchange = () => { set.goal = Math.max(5, +$('#goalIn').value || 30); saveSoon(); renderToday(); };
@@ -791,9 +808,25 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.da
 document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(); saveNow(); } else if (!S.on) { renderToday(); refreshAll(); } });
 window.addEventListener('pagehide', () => { savePos(); saveNow(); });
 
+// ---------- ホーム画面への追加 ----------
+let installEv = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function renderInstall() {
+  const box = $('#install');
+  if (standalone() || set.hideInstall || !matchMedia('(pointer: coarse)').matches) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  if (isIOS) { $('#installTxt').innerHTML = 'Safari の共有ボタン（□に↑）→「ホーム画面に追加」を押してください。アプリとして開け、画面を消しても再生が続きます。'; $('#bInstall').style.display = 'none'; }
+  else { $('#installTxt').innerHTML = installEv ? '下のボタンでアプリとして追加できます。画面を消しても再生が続きます。' : 'Chrome のメニュー（右上の︙）→「ホーム画面に追加」または「アプリをインストール」を押してください。'; $('#bInstall').style.display = installEv ? '' : 'none'; }
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; renderInstall(); });
+window.addEventListener('appinstalled', () => { set.hideInstall = true; saveSoon(); renderInstall(); });
+$('#bInstall').onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; renderInstall(); };
+$('#bInstallX').onclick = () => { set.hideInstall = true; saveSoon(); renderInstall(); };
+
 async function boot2() {
   for (const s of sources) { s.loading = false; const l = await idb.get('eps:' + s.id); if (l) eps[s.id] = l; }
-  setRate(set.speed); renderSetup(); renderToday(); show('listen');
+  setRate(set.speed); renderSetup(); renderToday(); renderInstall(); show('listen');
   refreshAll();
 }
 (async () => {
