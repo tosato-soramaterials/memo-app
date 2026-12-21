@@ -5,6 +5,7 @@
 //   ?search=<語>      Apple Podcasts の番組検索（番組を追加するとき）
 const UA = 'Mozilla/5.0 (compatible; listening-app/1.0)';
 const MAX_BYTES = 15 * 1024 * 1024;
+const TIMEOUT_MS = 8000; // Netlify の関数は 10 秒で打ち切られるので、その前にエラーとして返す
 
 export const config = { path: '/api/feed' };
 
@@ -37,7 +38,7 @@ function checkUrl(s) {
 }
 
 async function getText(url, redirects = 5) {
-  const res = await fetch(checkUrl(url), { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/xml, text/xml, */*' }, redirect: 'manual', signal: AbortSignal.timeout(12000) });
+  const res = await fetch(checkUrl(url), { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/xml, text/xml, */*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
     if (!redirects) throw new Error('リダイレクトが多すぎます');
     return getText(new URL(res.headers.get('location'), url).toString(), redirects - 1);
