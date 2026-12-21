@@ -1,0 +1,17 @@
+{
+  "name": "英語流し聞き",
+  "short_name": "流し聞き",
+  "description": "ビジネス・スタートアップ・宇宙・安全保障・電波技術などの英語音源を集めて、空き時間に合わせてランダムで流すリスニングアプリ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f4e8c",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

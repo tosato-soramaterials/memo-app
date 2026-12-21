@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4e8c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="流し聞き">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<title>英語流し聞き</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1b1d21);--card:light-dark(#f4f6f9,#252830);--ink:light-dark(#1d1d1f,#ececec);--mute:light-dark(#6b7280,#9aa0aa);
+--line:light-dark(#dfe3ea,#353944);--acc:light-dark(#1f4e8c,#7fb4ff);--accbg:light-dark(#e6eef9,#22344f);
+--ok:light-dark(#0d7a3e,#5fd08f);--ng:light-dark(#c0362c,#ff8a80);--star:light-dark(#c98a00,#ffcf4d)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;border-radius:10px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#app{max-width:760px;margin:0 auto;min-height:100%;padding:env(safe-area-inset-top) 0 calc(64px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px;padding:10px 14px;position:sticky;top:0;background:var(--bg);z-index:3;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sync{font-size:12px;color:var(--mute)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;padding:10px 0 8px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:0}
+nav button.on{color:var(--acc);font-weight:700}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+section{display:none;padding:12px 14px 24px}
+section.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--mute);font-weight:700;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lbl{font-size:13px;color:var(--mute);margin:10px 0 6px}
+.lbl:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 12px;border:1px solid var(--line);background:var(--bg);border-radius:999px;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:700}
+.chip.time{min-width:58px;text-align:center}
+.btn{padding:8px 14px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn.sm{padding:4px 10px;font-size:13px}
+.big{width:100%;padding:14px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px}
+.big svg.i{width:24px;height:24px}
+.mute{color:var(--mute);font-size:13px}
+.goal{display:flex;align-items:center;gap:12px}
+.goal .bar{flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.goal .bar i{display:block;height:100%;background:var(--ok);border-radius:5px;transition:width .4s}
+.goal b{font-size:22px}
+/* プレーヤー */
+#player{display:none}
+#player.on{display:block}
+.np{display:flex;gap:12px;align-items:flex-start}
+.np img{width:64px;height:64px;border-radius:10px;object-fit:cover;background:var(--line);flex:none}
+.np .t{flex:1}
+.np .show{font-size:13px;color:var(--mute)}
+.np .title{font-weight:700;line-height:1.35;margin-top:2px}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.tag{font-size:11px;padding:1px 7px;border-radius:6px;background:var(--accbg);color:var(--acc)}
+.tag.lv{background:none;border:1px solid var(--line);color:var(--mute)}
+#yt{margin-top:10px;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:16/9;display:none}
+#yt.on{display:block}
+#yt.small{width:200px;height:200px;aspect-ratio:auto}
+#yt iframe{width:100%;height:100%;border:0;display:block}
+.seek{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.seek input{flex:1;accent-color:var(--acc)}
+.ctl{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}
+.ctl button{width:52px;height:52px;display:flex;align-items:center;justify-content:center;border-radius:50%;flex-direction:column;font-size:10px;color:var(--ink)}
+.ctl button.pp{width:64px;height:64px;background:var(--acc);color:#fff}
+.ctl button.pp svg.i{width:30px;height:30px}
+.ctl .spd{font-size:14px;font-weight:700;border:1px solid var(--line);width:auto;height:36px;border-radius:18px;padding:0 10px}
+.left{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.left b{font-variant-numeric:tabular-nums;font-size:18px}
+.left .sp{flex:1}
+.desc{font-size:13px;color:var(--mute);margin-top:8px;display:none;white-space:pre-wrap}
+.desc.on{display:block}
+#done{display:none;text-align:center}
+#done.on{display:block}
+/* 一覧 */
+.list{display:flex;flex-direction:column}
+.ep{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ep:last-child{border-bottom:0}
+.ep .t{flex:1}
+.ep .s{font-size:12px;color:var(--mute)}
+.ep .n{font-size:14px;line-height:1.35;margin:1px 0 2px}
+.ep .m{font-size:12px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ep .done{color:var(--ok)}
+.ep .prog{display:inline-block;width:40px;height:4px;background:var(--line);border-radius:2px;overflow:hidden;vertical-align:middle}
+.ep .prog i{display:block;height:100%;background:var(--acc)}
+.ib{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;flex:none;color:var(--acc)}
+.ib.star.on{color:var(--star)}
+.ib.star.on svg.i{fill:currentColor}
+input[type=search],input[type=text],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.src{padding:10px 0;border-bottom:1px solid var(--line)}
+.src:last-child{border-bottom:0}
+.src .h{display:flex;align-items:center;gap:8px}
+.src .h .nm{flex:1;font-weight:700;font-size:15px}
+.src .info{font-size:12px;color:var(--mute);margin:2px 0 6px}
+.src .info .err{color:var(--ng)}
+.src.off .nm,.src.off .info{opacity:.5}
+.src select{width:auto;padding:3px 6px;font-size:13px}
+.src .chip{padding:2px 9px;font-size:12px}
+.sw{position:relative;width:44px;height:26px;flex:none}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:13px;transition:.2s;cursor:pointer}
+.sw span::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--acc)}
+.sw input:checked+span::after{left:21px}
+.res{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.res img{width:44px;height:44px;border-radius:8px;flex:none;background:var(--line)}
+.res .t{flex:1;font-size:14px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
+.chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--mute)}
+.chart i{display:block;width:100%;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
+.chart i.goal{background:var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:22px}
+.stats span{font-size:12px;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#333;color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;max-width:90%}
+#toast.on{opacity:.95}
+.empty{text-align:center;color:var(--mute);padding:24px 0;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1 id="ttl">英語流し聞き</h1><span id="sync"></span></header>
+
+<!-- 聴く -->
+<section id="v-listen" class="on">
+  <div class="card">
+    <div class="goal"><div><div class="mute">今日聴いた時間</div><b id="todayMin">0分</b> <span class="mute" id="goalTxt"></span></div><div class="bar"><i id="goalBar" style="width:0"></i></div></div>
+  </div>
+
+  <div class="card" id="player">
+    <div class="np">
+      <img id="npImg" alt="">
+      <div class="t">
+        <div class="show" id="npShow"></div>
+        <div class="title" id="npTitle"></div>
+        <div class="tags" id="npTags"></div>
+      </div>
+      <button class="ib star" id="npStar" title="あとで聴くに入れる"><svg class="i"><use href="#i-star"/></svg></button>
+    </div>
+    <div id="yt"><div id="ytp"></div></div>
+    <div class="seek"><span id="curT">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置"><span id="durT">--:--</span></div>
+    <div class="ctl">
+      <button id="bBack" title="10秒戻る"><svg class="i"><use href="#i-back"/></svg>10</button>
+      <button class="pp" id="bPlay" title="再生／一時停止"><svg class="i"><use href="#i-play" id="ppIcon"/></svg></button>
+      <button id="bFwd" title="30秒進む"><svg class="i"><use href="#i-fwd"/></svg>30</button>
+      <button id="bNext" title="次の音源へ"><svg class="i"><use href="#i-next"/></svg>次へ</button>
+      <button class="spd" id="bSpeed" title="再生速度">1.0×</button>
+    </div>
+    <div class="left">
+      <span>残り</span><b id="leftT">--:--</b><span class="mute" id="leftOf"></span><span class="sp"></span>
+      <button class="btn sm" id="bDesc">説明</button>
+      <button class="btn sm" id="bMore5">＋5分</button>
+      <button class="btn sm" id="bStop">終了</button>
+    </div>
+    <div class="desc" id="npDesc"></div>
+  </div>
+
+  <div class="card" id="done">
+    <div style="font-size:40px">🎧</div>
+    <div style="font-weight:700;font-size:18px" id="doneTxt">おつかれさまでした</div>
+    <div class="mute" id="doneSub"></div>
+    <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="bDoneOk">閉じる</button><button class="btn pri" id="bAgain">同じ条件でもう一回</button></div>
+  </div>
+
+  <div class="card" id="setup">
+    <div class="lbl">いま聴ける時間</div>
+    <div class="chips" id="timeChips"></div>
+    <div class="lbl">レベル</div>
+    <div class="chips" id="lvChips"></div>
+    <div class="lbl">トピック</div>
+    <div class="chips" id="topicChips"></div>
+    <div class="lbl">新しさ</div>
+    <div class="chips" id="freshChips"></div>
+    <div style="margin-top:14px"><button class="btn pri big" id="bStart"><svg class="i"><use href="#i-shuffle"/></svg><span id="startTxt">ランダムで聴く</span></button></div>
+    <div class="mute" id="poolTxt" style="margin-top:6px;text-align:center"></div>
+  </div>
+</section>
+
+<!-- ストック -->
+<section id="v-stock">
+  <div class="card">
+    <input type="search" id="q" placeholder="タイトル・番組名で探す（英語）">
+    <div class="lbl">絞り込み</div>
+    <div class="chips" id="stockFilter"></div>
+    <div class="lbl">長さ</div>
+    <div class="chips" id="lenFilter"></div>
+  </div>
+  <div class="card"><h2><span id="stockCount"></span><span class="sp"></span><select id="stockSort" style="width:auto;padding:3px 8px;font-size:13px"><option value="new">新しい順</option><option value="old">古い順</option><option value="short">短い順</option><option value="rand">シャッフル</option></select></h2><div class="list" id="stockList"></div></div>
+</section>
+
+<!-- 番組 -->
+<section id="v-src">
+  <div class="card">
+    <h2>番組を追加<span class="sp"></span></h2>
+    <div class="row"><input type="search" id="addQ" placeholder="ポッドキャスト名（例: Lex Fridman, Payload）" style="flex:1"><button class="btn" id="bAddQ">検索</button></div>
+    <div id="addRes"></div>
+    <div class="lbl">YouTube チャンネル（@名前 か URL）</div>
+    <div class="row"><input type="text" id="addYt" placeholder="@NASA や https://www.youtube.com/@..." style="flex:1"><button class="btn" id="bAddYt">追加</button></div>
+    <div class="lbl">RSS の URL を直接</div>
+    <div class="row"><input type="text" id="addRss" placeholder="https://.../feed.xml" style="flex:1"><button class="btn" id="bAddRss">追加</button></div>
+  </div>
+  <div class="card">
+    <h2><span id="srcCount">番組</span><span class="sp"></span><button class="btn sm" id="bRefresh">すべて更新</button></h2>
+    <div id="srcList"></div>
+  </div>
+  <div class="card">
+    <h2>設定</h2>
+    <div class="lbl">1日の目標（分）</div>
+    <input type="number" id="goalIn" min="5" max="600" step="5">
+    <div class="lbl">長い回しかないとき</div>
+    <div class="chips" id="midChips"></div>
+    <div class="lbl">YouTube の映像</div>
+    <div class="chips" id="ytChips"></div>
+    <div class="lbl">データ</div>
+    <div class="row"><button class="btn sm" id="bExport">記録を書き出す</button><button class="btn sm" id="bImport">読み込む</button><button class="btn sm" id="bReset">番組リストを初期状態に戻す</button><input type="file" id="importF" accept="application/json" hidden></div>
+  </div>
+</section>
+
+<!-- 記録 -->
+<section id="v-log">
+  <div class="card">
+    <div class="stats"><div><b id="stToday">0</b><span>今日（分）</span></div><div><b id="stStreak">0</b><span>連続日数</span></div><div><b id="stTotal">0</b><span>累計（時間）</span></div></div>
+  </div>
+  <div class="card"><h2>直近14日（分）</h2><div class="chart" id="chart"></div></div>
+  <div class="card"><h2>最近聴いたもの</h2><div class="list" id="histList"></div></div>
+</section>
+</div>
+
+<nav>
+  <button data-v="listen" class="on"><svg class="i"><use href="#i-head"/></svg>聴く</button>
+  <button data-v="stock"><svg class="i"><use href="#i-list"/></svg>ストック</button>
+  <button data-v="src"><svg class="i"><use href="#i-radio"/></svg>番組</button>
+  <button data-v="log"><svg class="i"><use href="#i-chart"/></svg>記録</button>
+</nav>
+<div id="toast"></div>
+<audio id="au" preload="auto"></audio>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM18 5v14"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2zM20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><path d="M12 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 15a5 5 0 0 1 0-7M15.5 8a5 5 0 0 1 0 7M5.6 18a9 9 0 0 1 0-13M18.4 5a9 9 0 0 1 0 13M12 13v8"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
+
+<script>
+'use strict';
+const API = '/api/feed';
+const TOPICS = { biz: 'ビジネス', startup: 'スタートアップ', space: '宇宙', security: '安全保障', rf: '電波・通信', tech: 'テック・科学', general: '英語学習' };
+const LEVELS = { 1: 'やさしい', 2: 'ふつう', 3: 'むずかしい' };
+const TIMES = [[3, '3分'], [5, '5分'], [10, '10分'], [15, '15分'], [30, '30分'], [60, '1時間'], [0, '無制限']];
+const FRESH = { new: '新着中心', mix: 'ミックス', classic: '定番・過去回' };
+const SPEEDS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
+const REFRESH_MS = 6 * 3600e3;
+
+// 最初から入っている番組。feed が無いものは番組名で Apple Podcasts を検索して RSS を見つける
+const DEFAULTS = [
+  { name: '6 Minute English (BBC)', feed: 'https://podcasts.files.bbci.co.uk/p02pc9tn.rss', term: '6 Minute English', topics: ['general'], level: 1 },
+  { name: 'Learning English Broadcast (VOA)', term: 'Learning English Broadcast VOA', topics: ['general'], level: 1 },
+  { name: 'Business English Pod', term: 'Business English Pod', topics: ['general', 'biz'], level: 1 },
+  { name: "NASA's Curious Universe", term: "NASA's Curious Universe", topics: ['space'], level: 1 },
+  { name: 'The Indicator from Planet Money', feed: 'https://feeds.npr.org/510325/podcast.xml', term: 'The Indicator from Planet Money', topics: ['biz'], level: 2 },
+  { name: 'Planet Money', feed: 'https://feeds.npr.org/510289/podcast.xml', term: 'Planet Money', topics: ['biz'], level: 2 },
+  { name: 'Business Daily (BBC)', feed: 'https://podcasts.files.bbci.co.uk/p002vsxs.rss', term: 'Business Daily BBC', topics: ['biz'], level: 2 },
+  { name: 'HBR IdeaCast', term: 'HBR IdeaCast', topics: ['biz'], level: 2 },
+  { name: 'How I Built This', feed: 'https://feeds.npr.org/510313/podcast.xml', term: 'How I Built This with Guy Raz', topics: ['startup', 'biz'], level: 2 },
+  { name: 'Masters of Scale', term: 'Masters of Scale', topics: ['startup', 'biz'], level: 2 },
+  { name: 'Y Combinator Startup Podcast', term: 'Y Combinator Startup Podcast', topics: ['startup'], level: 3 },
+  { name: 'a16z Podcast', term: 'a16z Podcast', topics: ['startup', 'tech'], level: 3 },
+  { name: 'Houston We Have a Podcast (NASA)', term: 'Houston We Have a Podcast', topics: ['space'], level: 2 },
+  { name: 'Planetary Radio', term: 'Planetary Radio', topics: ['space'], level: 2 },
+  { name: 'Main Engine Cut Off', term: 'Main Engine Cut Off', topics: ['space', 'biz'], level: 3 },
+  { name: 'Off-Nominal', term: 'Off-Nominal', topics: ['space'], level: 3 },
+  { name: "The President's Inbox (CFR)", term: "The President's Inbox", topics: ['security'], level: 2 },
+  { name: 'War on the Rocks', term: 'War on the Rocks', topics: ['security'], level: 3 },
+  { name: 'Defense One Radio', term: 'Defense One Radio', topics: ['security'], level: 3 },
+  { name: 'The Foreign Affairs Interview', term: 'The Foreign Affairs Interview', topics: ['security'], level: 3 },
+  { name: "From the Crow's Nest（電子戦）", term: "From the Crow's Nest", topics: ['security', 'rf'], level: 3 },
+  { name: 'Constellations（衛星通信）', term: 'Constellations satellite', topics: ['space', 'rf'], level: 3 },
+  { name: 'The Amp Hour（電子回路）', term: 'The Amp Hour', topics: ['rf', 'tech'], level: 3 },
+  { name: 'Ham Radio Workbench（無線）', term: 'Ham Radio Workbench', topics: ['rf'], level: 3 },
+  { name: 'Science Friday', term: 'Science Friday', topics: ['tech'], level: 2 },
+  { name: 'Nature Podcast', term: 'Nature Podcast', topics: ['tech'], level: 3 },
+  { name: 'NASA（YouTube）', yt: '@NASA', topics: ['space'], level: 2 },
+  { name: 'Y Combinator（YouTube）', yt: '@ycombinator', topics: ['startup'], level: 3 },
+];
+
+// ---------- 保存（IndexedDB） ----------
+const db = new Promise((ok, ng) => { const r = indexedDB.open('listening', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
+const idb = {
+  async get(k) { const d = await db; return new Promise((ok, ng) => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); }); },
+  async set(k, v) { const d = await db; return new Promise((ok, ng) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = () => ng(t.error); }); },
+};
+
+let sources = [];          // 番組
+const eps = {};            // 番組ID → 回の一覧
+let prog = {};             // 回キー → {pos, dur, done, last, sec}
+let star = {};             // 回キー → 追加日時
+let log = {};              // 'YYYY-MM-DD' → 秒
+let set = { time: 5, levels: [1, 2], topics: Object.keys(TOPICS), fresh: 'mix', speed: 1, goal: 30, mid: true, ytVideo: 'small' };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtMin = s => s >= 3600 ? (s / 3600).toFixed(1).replace(/\.0$/, '') + '時間' : Math.max(1, Math.round(s / 60)) + '分';
+const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const keyOf = e => e.src + '|' + e.id;
+const ago = t => { if (!t) return ''; const d = (Date.now() - t) / 864e5; return d < 1 ? '今日' : d < 2 ? '昨日' : d < 30 ? Math.floor(d) + '日前' : d < 365 ? Math.floor(d / 30) + 'か月前' : Math.floor(d / 365) + '年前'; };
+const uid = () => Math.random().toString(36).slice(2, 10);
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+
+let saveT;
+function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 800); }
+function saveNow() { clearTimeout(saveT); return Promise.all([idb.set('prog', prog), idb.set('star', star), idb.set('log', log), idb.set('set', set)]); }
+const saveSources = () => idb.set('sources', sources);
+
+// ---------- 番組の取得 ----------
+async function api(params) {
+  const r = await fetch(API + '?' + new URLSearchParams(params));
+  const d = await r.json().catch(() => ({ error: '応答を読めませんでした（' + r.status + '）' }));
+  if (!r.ok || d.error) throw new Error(d.error || r.status);
+  return d;
+}
+const norm = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+async function resolveFeed(src) {
+  const d = await api({ search: src.term });
+  const want = norm(src.term).split(' ').slice(0, 3).join(' ');
+  const hit = d.results.find(r => norm(r.name).includes(want)) || d.results[0];
+  if (!hit) throw new Error('番組が見つかりませんでした');
+  src.feed = hit.feed; src.image = src.image || hit.image; src.resolved = hit.name;
+  return hit.feed;
+}
+async function refresh(src, force) {
+  if (!force && src.fetched && Date.now() - src.fetched < REFRESH_MS && eps[src.id]) return;
+  src.loading = true; renderSrc();
+  try {
+    let d;
+    if (src.yt) d = await api({ yt: src.channelId || src.yt });
+    else {
+      if (!src.feed) await resolveFeed(src);
+      try { d = await api({ url: src.feed }); }
+      catch (e) { if (!src.term || src.retried) throw e; src.retried = true; await resolveFeed(src); d = await api({ url: src.feed }); }
+    }
+    if (d.show?.image) src.image = d.show.image;
+    if (d.show?.channelId) src.channelId = d.show.channelId;
+    if (d.show?.title) src.resolved = d.show.title;
+    const list = d.items.map(x => ({ ...x, src: src.id }));
+    eps[src.id] = list; await idb.set('eps:' + src.id, list);
+    src.count = list.length; src.total = d.total; src.fetched = Date.now(); src.error = '';
+  } catch (e) {
+    src.error = String(e.message || e);
+  }
+  src.loading = false; await saveSources(); renderSrc();
+}
+let refreshing = false;
+async function refreshAll(force) {
+  if (refreshing) return; refreshing = true;
+  const todo = sources.filter(s => s.on && (force || !s.fetched || Date.now() - s.fetched > REFRESH_MS || !eps[s.id]));
+  let n = 0; const show = () => $('#sync').textContent = todo.length && n < todo.length ? `更新中 ${n}/${todo.length}` : '';
+  show();
+  const q = [...todo];
+  await Promise.all(Array.from({ length: 4 }, async () => { while (q.length) { await refresh(q.shift(), force); n++; show(); renderPool(); } }));
+  refreshing = false; show(); renderPool();
+  if (!$('#v-stock').classList.contains('on')) return; renderStock();
+}
+
+// ---------- 選曲 ----------
+function candidates(filter = set) {
+  const ok = new Set(sources.filter(s => s.on && filter.levels.includes(s.level) && s.topics.some(t => filter.topics.includes(t))).map(s => s.id));
+  const out = [];
+  for (const id of ok) for (const e of eps[id] || []) out.push(e);
+  return out;
+}
+function freshW(e) {
+  const age = (Date.now() - (e.date || 0)) / 864e5;
+  if (set.fresh === 'new') return age < 45 ? 8 : age < 365 ? 1 : 0.15;
+  if (set.fresh === 'classic') return age > 365 ? 6 : age > 90 ? 1.5 : 0.2;
+  return 1;
+}
+function wpick(arr, w) {
+  const ws = arr.map(w), sum = ws.reduce((a, b) => a + b, 0);
+  let r = Math.random() * sum;
+  for (let i = 0; i < arr.length; i++) if ((r -= ws[i]) <= 0) return arr[i];
+  return arr[arr.length - 1];
+}
+function choose(remaining, avoid) {
+  let pool = candidates().filter(e => !prog[keyOf(e)]?.done && !avoid.has(keyOf(e)));
+  if (!pool.length) return null;
+  // 「ミックス」は新着と過去回を半々で
+  if (set.fresh === 'mix') {
+    const recent = Math.random() < 0.5, cut = Date.now() - 90 * 864e5;
+    const sub = pool.filter(e => recent ? e.date >= cut : e.date < cut);
+    if (sub.length) pool = sub;
+  }
+  // 最近 3 日以内に聴いた回はなるべく避ける
+  const fresh = pool.filter(e => !(prog[keyOf(e)]?.last > Date.now() - 3 * 864e5));
+  if (fresh.length) pool = fresh;
+  // 時間内に収まる回（1分以上・残り時間の110%以内）
+  const fits = e => e.dur >= 60 && remaining && e.dur <= remaining * 1.1;
+  const bySrc = {};
+  for (const e of pool) (bySrc[e.src] ||= []).push(e);
+  let srcIds = Object.keys(bySrc);
+  if (remaining) {
+    const withFit = srcIds.filter(id => bySrc[id].some(fits));
+    // 時間が短いほど「ちょうど収まる回」を優先
+    if (withFit.length && Math.random() < (remaining <= 900 ? 0.8 : 0.5)) srcIds = withFit;
+  }
+  // 番組ごとに均等に選んでから、その中で回を選ぶ（回数の多い番組ばかりにならないように）
+  const sid = srcIds[Math.floor(Math.random() * srcIds.length)];
+  let list = bySrc[sid];
+  if (remaining && list.some(fits)) list = list.filter(fits);
+  else if (remaining && remaining < 1200 && list.some(e => !e.yt)) list = list.filter(e => !e.yt); // 長さ不明の動画は短い時間では後回し
+  return wpick(list, freshW);
+}
+function startPos(e, remaining) {
+  const p = prog[keyOf(e)];
+  if (p?.pos > 30 && (!e.dur || p.pos < e.dur - 60)) return [p.pos, '続き']; // 続きから
+  if (set.mid && remaining && e.dur && e.dur > remaining * 1.5)
+    return [Math.floor(e.dur * (0.08 + Math.random() * 0.62)), '途中']; // 長い回は途中から（冒頭の広告や前置きを避ける）
+  return [0, ''];
+}
+
+// ---------- 再生 ----------
+const au = $('#au');
+const S = { on: false, limit: 0, used: 0, cur: null, played: new Set(), errors: 0, kind: null, filter: null };
+let yt = null, ytReady = null;
+
+function loadYT() {
+  if (ytReady) return ytReady;
+  ytReady = new Promise(ok => {
+    window.onYouTubeIframeAPIReady = ok;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  });
+  return ytReady;
+}
+const playing = () => S.kind === 'yt' ? yt && yt.getPlayerState?.() === 1 : !au.paused && !au.ended;
+const curTime = () => S.kind === 'yt' ? yt?.getCurrentTime?.() || 0 : au.currentTime || 0;
+const curDur = () => S.kind === 'yt' ? yt?.getDuration?.() || 0 : (isFinite(au.duration) ? au.duration : 0) || S.cur?.dur || 0;
+function seekTo(t) { if (S.kind === 'yt') yt?.seekTo(t, true); else au.currentTime = t; }
+function setRate(r) { set.speed = r; au.playbackRate = r; au.defaultPlaybackRate = r; yt?.setPlaybackRate?.(r); $('#bSpeed').textContent = (r === 1 ? '1.0' : String(r)) + '×'; saveSoon(); }
+function pause() { if (S.kind === 'yt') yt?.pauseVideo(); else au.pause(); }
+function resume() { if (S.kind === 'yt') yt?.playVideo(); else au.play().catch(() => {}); }
+
+function startSession(limitMin) {
+  S.on = true; S.limit = limitMin * 60; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0;
+  $('#done').classList.remove('on');
+  playNext();
+}
+function remaining() { return S.limit ? Math.max(0, S.limit - S.used) : 0; }
+
+function playNext() {
+  savePos();
+  const e = choose(remaining(), S.played);
+  if (!e) { toast(candidates().length ? 'この条件の音源はすべて聴き終えました' : '音源がまだありません。番組タブで更新してください'); stopSession(); return; }
+  playEp(e);
+}
+async function playEp(e, at) {
+  if (!S.on) { S.on = true; S.limit = 0; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0; }
+  savePos();
+  S.cur = e; S.played.add(keyOf(e));
+  const src = sources.find(s => s.id === e.src) || {};
+  const [pos, why] = at != null ? [at, ''] : startPos(e, remaining());
+  prog[keyOf(e)] = { ...(prog[keyOf(e)] || {}), last: Date.now(), dur: e.dur || prog[keyOf(e)]?.dur || 0 };
+  renderNow(e, src);
+  $('#player').classList.add('on'); $('#setup').style.display = 'none'; $('#done').classList.remove('on');
+  if (why) toast(`${why}（${fmt(pos)}）から再生します`);
+  if (e.yt) {
+    au.pause(); au.removeAttribute('src');
+    S.kind = 'yt'; $('#yt').className = set.ytVideo === 'small' ? 'on small' : 'on';
+    await loadYT();
+    if (!yt) {
+      yt = await new Promise(ok => { const p = new YT.Player('ytp', { videoId: e.yt, playerVars: { start: Math.floor(pos), autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3 }, events: { onReady: () => ok(p), onStateChange: ytState, onError: () => mediaError() } }); });
+      yt.playVideo();
+    } else yt.loadVideoById({ videoId: e.yt, startSeconds: Math.floor(pos) });
+    yt.setPlaybackRate?.(set.speed);
+    S.ytMidPending = !pos && set.mid && remaining();
+  } else {
+    if (yt) yt.stopVideo?.();
+    S.kind = 'au'; $('#yt').className = '';
+    au.src = e.audio; au.playbackRate = set.speed; au.defaultPlaybackRate = set.speed;
+    au.currentTime = 0; S.seekOnLoad = pos;
+    au.play().catch(err => { if (err.name === 'NotAllowedError') toast('▶ を押して再生してください'); });
+  }
+  setMedia(e, src);
+}
+function ytState(ev) {
+  if (ev.data === 0) epEnded();
+  if (ev.data === 1) {
+    yt.setPlaybackRate?.(set.speed);
+    const d = yt.getDuration();
+    if (S.cur && d) { S.cur.dur = S.cur.dur || Math.round(d); prog[keyOf(S.cur)].dur = Math.round(d); }
+    if (S.ytMidPending && d > remaining() * 1.5) { S.ytMidPending = false; const t = Math.floor(d * (0.08 + Math.random() * 0.62)); yt.seekTo(t, true); toast('途中（' + fmt(t) + '）から再生します'); }
+    S.ytMidPending = false;
+  }
+  updPlayIcon();
+}
+au.addEventListener('loadedmetadata', () => { if (S.seekOnLoad) { au.currentTime = Math.min(S.seekOnLoad, (au.duration || 1e9) - 5); S.seekOnLoad = 0; } if (S.cur && isFinite(au.duration)) prog[keyOf(S.cur)].dur = Math.round(au.duration); });
+au.addEventListener('playing', () => { S.errors = 0; updPlayIcon(); });
+au.addEventListener('pause', updPlayIcon);
+au.addEventListener('ended', epEnded);
+au.addEventListener('error', () => { if (au.getAttribute('src')) mediaError(); });
+function mediaError() {
+  if (!S.on) return;
+  S.errors++;
+  if (S.errors > 3) { toast('再生できない音源が続いたので止めました'); stopSession(); return; }
+  toast('この音源は再生できませんでした。次へ進みます'); setTimeout(playNext, 800);
+}
+function epEnded() {
+  if (S.cur) { const p = prog[keyOf(S.cur)]; p.done = true; p.pos = 0; saveSoon(); }
+  if (S.on && (!S.limit || remaining() > 20)) playNext();
+  else finish();
+}
+function savePos() {
+  if (!S.cur) return;
+  const p = prog[keyOf(S.cur)]; if (!p) return;
+  const t = curTime(), d = curDur();
+  if (t > 0) { p.pos = Math.floor(t); if (d && t > d - 45) p.done = true; }
+  saveSoon();
+}
+function fadeOutThen(fn) {
+  if (S.kind === 'yt') { let v = 100; const iv = setInterval(() => { v -= 10; yt?.setVolume(Math.max(v, 0)); if (v <= 0) { clearInterval(iv); fn(); yt?.setVolume(100); } }, 250); return; }
+  const v0 = au.volume; const iv = setInterval(() => { au.volume = Math.max(0, au.volume - v0 / 12); if (au.volume <= 0.01) { clearInterval(iv); fn(); au.volume = v0; } }, 250);
+}
+function finish() {
+  const listened = (log[day()] || 0) - (S.startLog || 0);
+  fadeOutThen(() => {
+    pause(); savePos(); S.on = false;
+    $('#doneTxt').textContent = `${fmtMin(listened)}聴きました`;
+    $('#doneSub').textContent = S.cur ? `最後: ${S.cur.title}（続きは次回この位置から）` : '';
+    $('#player').classList.remove('on'); $('#done').classList.add('on'); $('#setup').style.display = '';
+    renderToday(); saveNow();
+  });
+}
+function stopSession() {
+  pause(); savePos(); S.on = false;
+  $('#player').classList.remove('on'); $('#setup').style.display = ''; renderToday(); renderPool(); saveNow();
+}
+
+// 1秒ごと: 聴いた時間を数え、時間がきたら止める
+setInterval(() => {
+  if (!S.on || !S.cur) return;
+  if (playing()) {
+    S.used++; log[day()] = (log[day()] || 0) + 1;
+    const p = prog[keyOf(S.cur)]; p.sec = (p.sec || 0) + 1;
+    if (S.used % 5 === 0) savePos();
+    if (S.limit && S.used >= S.limit && !S.finishing) { S.finishing = true; finish(); setTimeout(() => S.finishing = false, 4000); }
+    if (S.used % 15 === 0) renderToday();
+  }
+  renderTime();
+}, 1000);
+
+function renderTime() {
+  const t = curTime(), d = curDur();
+  $('#curT').textContent = fmt(t); $('#durT').textContent = d ? fmt(d) : '--:--';
+  if (!seeking) $('#seek').value = d ? Math.round(t / d * 1000) : 0;
+  $('#leftT').textContent = S.limit ? fmt(remaining()) : '∞';
+  $('#leftOf').textContent = S.limit ? '/ ' + fmtMin(S.limit) : '時間指定なし';
+  if ('mediaSession' in navigator && d && isFinite(d) && S.kind === 'au') try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: set.speed }); } catch { }
+}
+function updPlayIcon() { $('#ppIcon').setAttribute('href', playing() ? '#i-pause' : '#i-play'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing() ? 'playing' : 'paused'; }
+function renderNow(e, src) {
+  $('#npImg').src = e.image || src.image || 'icons/icon-192.png';
+  $('#npShow').textContent = (src.name || '') + (e.date ? ' ・ ' + new Date(e.date).toLocaleDateString('ja-JP') : '');
+  $('#npTitle').textContent = e.title;
+  $('#npTags').innerHTML = (src.topics || []).map(t => `<span class="tag">${TOPICS[t]}</span>`).join('') + `<span class="tag lv">${LEVELS[src.level] || ''}</span>` + (e.dur ? `<span class="tag lv">${fmtMin(e.dur)}</span>` : '') + (e.yt ? '<span class="tag lv">YouTube</span>' : '');
+  $('#npDesc').textContent = e.desc || '（説明なし）';
+  $('#npStar').classList.toggle('on', !!star[keyOf(e)]);
+  renderTime();
+}
+function setMedia(e, src) {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: e.title, artist: src.name || '', album: '英語流し聞き', artwork: [{ src: e.image || src.image || new URL('icons/icon-512.png', location.href).href, sizes: '512x512' }] });
+  const h = { play: resume, pause, nexttrack: playNext, seekbackward: () => seekTo(Math.max(0, curTime() - 10)), seekforward: () => seekTo(curTime() + 30), seekto: d => seekTo(d.seekTime) };
+  for (const [k, f] of Object.entries(h)) try { navigator.mediaSession.setActionHandler(k, f); } catch { }
+}
+
+let seeking = false;
+$('#seek').addEventListener('input', () => seeking = true);
+$('#seek').addEventListener('change', () => { seeking = false; const d = curDur(); if (d) seekTo($('#seek').value / 1000 * d); });
+$('#bPlay').onclick = () => { if (!S.on && S.cur) { S.on = true; } playing() ? pause() : resume(); setTimeout(updPlayIcon, 200); };
+$('#bBack').onclick = () => seekTo(Math.max(0, curTime() - 10));
+$('#bFwd').onclick = () => seekTo(curTime() + 30);
+$('#bNext').onclick = () => { savePos(); playNext(); };
+$('#bSpeed').onclick = () => setRate(SPEEDS[(SPEEDS.indexOf(set.speed) + 1) % SPEEDS.length] ?? 1);
+$('#bStop').onclick = stopSession;
+$('#bMore5').onclick = () => { if (S.limit) { S.limit += 300; toast('5分延長しました'); } else toast('時間指定なしで再生中です'); renderTime(); };
+$('#bDesc').onclick = () => $('#npDesc').classList.toggle('on');
+$('#npStar').onclick = () => { if (!S.cur) return; toggleStar(keyOf(S.cur)); $('#npStar').classList.toggle('on', !!star[keyOf(S.cur)]); };
+$('#bStart').onclick = () => {
+  if (!candidates().length) { toast(refreshing ? '番組を読み込み中です。少し待ってください' : 'この条件に合う番組がありません'); return; }
+  startSession(set.time);
+};
+$('#bAgain').onclick = () => startSession(set.time);
+$('#bDoneOk').onclick = () => $('#done').classList.remove('on');
+function toggleStar(k) { if (star[k]) delete star[k]; else star[k] = Date.now(); toast(star[k] ? '「あとで聴く」に入れました' : '「あとで聴く」から外しました'); saveSoon(); }
+
+// ---------- 聴く画面の条件 ----------
+function chipGroup(el, items, isOn, onClick) {
+  el.innerHTML = items.map(([v, l]) => `<button class="chip${isOn(v) ? ' on' : ''}" data-v="${esc(v)}">${esc(l)}</button>`).join('');
+  el.onclick = ev => { const b = ev.target.closest('.chip'); if (b) onClick(b.dataset.v); };
+}
+function toggleIn(arr, v) { const i = arr.indexOf(v); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(v); }
+function renderSetup() {
+  chipGroup($('#timeChips'), TIMES, v => +v === set.time, v => { set.time = +v; saveSoon(); renderSetup(); });
+  $('#timeChips').querySelectorAll('.chip').forEach(b => b.classList.add('time'));
+  chipGroup($('#lvChips'), Object.entries(LEVELS), v => set.levels.includes(+v), v => { toggleIn(set.levels, +v); saveSoon(); renderSetup(); });
+  chipGroup($('#topicChips'), Object.entries(TOPICS), v => set.topics.includes(v), v => { toggleIn(set.topics, v); saveSoon(); renderSetup(); });
+  chipGroup($('#freshChips'), Object.entries(FRESH), v => v === set.fresh, v => { set.fresh = v; saveSoon(); renderSetup(); });
+  $('#startTxt').textContent = set.time ? `${fmtMin(set.time * 60)}ランダムで聴く` : 'ランダムで聴き続ける';
+  renderPool();
+}
+function renderPool() {
+  const c = candidates(), left = c.filter(e => !prog[keyOf(e)]?.done).length;
+  const fit = set.time ? c.filter(e => e.dur >= 60 && e.dur <= set.time * 66).length : 0;
+  $('#poolTxt').textContent = c.length ? `対象 ${left}本` + (set.time ? `（うち${set.time}分以内に収まる回 ${fit}本。長い回は途中から流します）` : '') : (refreshing ? '番組を読み込んでいます…' : 'この条件に合う音源がありません');
+}
+function renderToday() {
+  const s = log[day()] || 0, g = set.goal * 60;
+  $('#todayMin').textContent = Math.floor(s / 60) + '分';
+  $('#goalTxt').textContent = `/ 目標 ${set.goal}分`;
+  $('#goalBar').style.width = Math.min(100, s / g * 100) + '%';
+}
+
+// ---------- ストック ----------
+const stockF = { mode: 'all', len: 'all' };
+const STOCK_MODES = [['all', 'すべて'], ['new', '未聴'], ['cont', '途中'], ['star', 'あとで聴く'], ['done', '聴き終えた']];
+const LENS = [['all', 'すべて'], ['5', '〜5分'], ['15', '〜15分'], ['30', '〜30分'], ['long', '30分超']];
+let stockCache = [];
+function renderStock() {
+  chipGroup($('#stockFilter'), STOCK_MODES, v => v === stockF.mode, v => { stockF.mode = v; renderStock(); });
+  chipGroup($('#lenFilter'), LENS, v => v === stockF.len, v => { stockF.len = v; renderStock(); });
+  const q = $('#q').value.trim().toLowerCase();
+  let l = [];
+  for (const s of sources) if (s.on) for (const e of eps[s.id] || []) l.push(e);
+  l = l.filter(e => {
+    const p = prog[keyOf(e)];
+    if (stockF.mode === 'new' && (p?.done || p?.pos)) return false;
+    if (stockF.mode === 'cont' && !(p?.pos > 30 && !p.done)) return false;
+    if (stockF.mode === 'star' && !star[keyOf(e)]) return false;
+    if (stockF.mode === 'done' && !p?.done) return false;
+    const d = e.dur || p?.dur || 0;
+    if (stockF.len !== 'all') { if (!d) return false; if (stockF.len === 'long' ? d <= 1800 : d > +stockF.len * 60) return false; }
+    if (q) { const src = sources.find(s => s.id === e.src); if (!(e.title + ' ' + (src?.name || '') + ' ' + (e.desc || '')).toLowerCase().includes(q)) return false; }
+    return true;
+  });
+  const so = $('#stockSort').value;
+  if (so === 'new') l.sort((a, b) => b.date - a.date);
+  else if (so === 'old') l.sort((a, b) => a.date - b.date);
+  else if (so === 'short') l.sort((a, b) => (a.dur || 1e9) - (b.dur || 1e9));
+  else l.sort(() => Math.random() - 0.5);
+  if (stockF.mode === 'star') l.sort((a, b) => star[keyOf(b)] - star[keyOf(a)]);
+  stockCache = l;
+  $('#stockCount').textContent = `${l.length}本`;
+  $('#stockList').innerHTML = l.length ? l.slice(0, 200).map(epRow).join('') + (l.length > 200 ? `<div class="empty">ほか ${l.length - 200}本（検索で絞り込めます）</div>` : '') : `<div class="empty">${sources.some(s => eps[s.id]) ? '該当する音源がありません' : '番組を読み込んでいます…'}</div>`;
+}
+function epRow(e, i) {
+  const k = keyOf(e), p = prog[k] || {}, src = sources.find(s => s.id === e.src) || {}, d = e.dur || p.dur || 0;
+  const st = p.done ? '<span class="done">✓ 聴いた</span>' : p.pos > 30 && d ? `<span class="prog"><i style="width:${Math.min(100, p.pos / d * 100)}%"></i></span>${fmt(p.pos)}まで` : '';
+  return `<div class="ep" data-k="${esc(k)}"><button class="ib" data-act="play" title="再生"><svg class="i"><use href="#i-play"/></svg></button>
+    <div class="t"><div class="s">${esc(src.name)} ・ ${LEVELS[src.level] || ''}</div><div class="n">${esc(e.title)}</div>
+    <div class="m"><span>${e.date ? ago(e.date) : ''}</span><span>${d ? fmtMin(d) : e.yt ? '動画' : ''}</span>${st}</div></div>
+    <button class="ib star${star[k] ? ' on' : ''}" data-act="star" title="あとで聴く"><svg class="i"><use href="#i-star"/></svg></button></div>`;
+}
+function listClick(ev, find) {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const k = b.closest('.ep').dataset.k, e = find(k); if (!e) return;
+  if (b.dataset.act === 'star') { toggleStar(k); b.classList.toggle('on', !!star[k]); return; }
+  S.on = true; S.limit = 0; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0;
+  playEp(e); show('listen');
+}
+const findEp = k => { const [sid] = k.split('|'); return (eps[sid] || []).find(e => keyOf(e) === k); };
+$('#stockList').onclick = ev => listClick(ev, findEp);
+$('#q').oninput = () => { clearTimeout(window._qt); window._qt = setTimeout(renderStock, 250); };
+$('#stockSort').onchange = renderStock;
+
+// ---------- 番組 ----------
+function renderSrc() {
+  if (!$('#v-src').classList.contains('on')) return;
+  $('#srcCount').textContent = `番組（${sources.filter(s => s.on).length}/${sources.length} を使用中）`;
+  $('#srcList').innerHTML = sources.map(s => `<div class="src${s.on ? '' : ' off'}" data-id="${s.id}">
+    <div class="h"><label class="sw"><input type="checkbox" data-act="on"${s.on ? ' checked' : ''}><span></span></label><span class="nm">${esc(s.name)}</span>
+    <select data-act="lv">${Object.entries(LEVELS).map(([v, l]) => `<option value="${v}"${+v === s.level ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <button class="ib" data-act="del" title="削除"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="info">${s.yt ? 'YouTube' : 'Podcast'}${s.resolved && s.resolved !== s.name ? ' ・ ' + esc(s.resolved) : ''} ・ ${s.loading ? '読み込み中…' : s.error ? `<span class="err">エラー: ${esc(s.error)}</span>` : s.count ? `${s.count}本（全${s.total}本から）・ ${ago(s.fetched)}更新` : '未取得'}</div>
+    <div class="chips">${Object.entries(TOPICS).map(([v, l]) => `<button class="chip${s.topics.includes(v) ? ' on' : ''}" data-act="tp" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('');
+}
+$('#srcList').onclick = async ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const s = sources.find(x => x.id === b.closest('.src').dataset.id);
+  if (b.dataset.act === 'tp') { toggleIn(s.topics, b.dataset.v); await saveSources(); renderSrc(); renderPool(); }
+  if (b.dataset.act === 'del') { if (!confirm(`「${s.name}」を削除しますか？`)) return; sources = sources.filter(x => x !== s); delete eps[s.id]; await saveSources(); renderSrc(); renderPool(); }
+};
+$('#srcList').onchange = async ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const s = sources.find(x => x.id === b.closest('.src').dataset.id);
+  if (b.dataset.act === 'on') { s.on = b.checked; await saveSources(); renderSrc(); renderPool(); if (s.on && !eps[s.id]) refresh(s); }
+  if (b.dataset.act === 'lv') { s.level = +b.value; await saveSources(); renderPool(); }
+};
+$('#bRefresh').onclick = () => { sources.forEach(s => { s.retried = false; }); refreshAll(true); };
+async function addSource(s) {
+  s = { id: uid(), on: true, level: 2, topics: set.topics.length === Object.keys(TOPICS).length ? ['biz'] : [set.topics[0]], ...s };
+  sources.unshift(s); await saveSources(); renderSrc(); toast(`「${s.name}」を追加しました。レベルとトピックを確認してください`);
+  await refresh(s, true); renderPool();
+}
+$('#bAddQ').onclick = async () => {
+  const q = $('#addQ').value.trim(); if (!q) return;
+  $('#addRes').innerHTML = '<div class="empty">検索中…</div>';
+  try {
+    const d = await api({ search: q });
+    $('#addRes').innerHTML = d.results.length ? d.results.map((r, i) => `<div class="res"><img src="${esc(r.image)}" alt=""><div class="t"><b>${esc(r.name)}</b><div class="mute">${esc(r.author)} ・ ${esc(r.genre || '')}${r.count ? ' ・ ' + r.count + '回' : ''}</div></div><button class="btn sm" data-i="${i}">追加</button></div>`).join('') : '<div class="empty">見つかりませんでした</div>';
+    $('#addRes').onclick = ev => { const b = ev.target.closest('[data-i]'); if (!b) return; const r = d.results[+b.dataset.i]; b.disabled = true; addSource({ name: r.name, feed: r.feed, image: r.image }); };
+  } catch (e) { $('#addRes').innerHTML = `<div class="empty">検索できませんでした: ${esc(e.message)}</div>`; }
+};
+$('#addQ').onkeydown = e => { if (e.key === 'Enter') $('#bAddQ').click(); };
+$('#bAddYt').onclick = () => { const v = $('#addYt').value.trim(); if (!v) return; $('#addYt').value = ''; addSource({ name: v.replace(/^https?:\/\/(www\.)?youtube\.com\//, '') + '（YouTube）', yt: v }); };
+$('#bAddRss').onclick = () => { const v = $('#addRss').value.trim(); if (!/^https?:\/\//.test(v)) { toast('http から始まる URL を入れてください'); return; } $('#addRss').value = ''; addSource({ name: new URL(v).hostname, feed: v }); };
+
+function renderSettings() {
+  $('#goalIn').value = set.goal;
+  chipGroup($('#midChips'), [['1', '途中から流す'], ['0', '最初から流す']], v => +v === +set.mid, v => { set.mid = v === '1'; saveSoon(); renderSettings(); });
+  chipGroup($('#ytChips'), [['small', '小さく表示'], ['full', '大きく表示']], v => v === set.ytVideo, v => { set.ytVideo = v; saveSoon(); renderSettings(); if (S.kind === 'yt') $('#yt').className = v === 'small' ? 'on small' : 'on'; });
+}
+$('#goalIn').onchange = () => { set.goal = Math.max(5, +$('#goalIn').value || 30); saveSoon(); renderToday(); };
+$('#bExport').onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: 'listening', v: 1, sources, prog, star, log, set }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `listening-${day()}.json`; a.click();
+};
+$('#bImport').onclick = () => $('#importF').click();
+$('#importF').onchange = async () => {
+  const f = $('#importF').files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'listening') throw 0;
+    sources = d.sources; prog = d.prog || {}; star = d.star || {}; log = d.log || {}; set = { ...set, ...d.set };
+    await saveSources(); await saveNow(); toast('読み込みました'); boot2();
+  } catch { toast('このファイルは読み込めません'); }
+};
+$('#bReset').onclick = async () => {
+  if (!confirm('番組リストを初期状態に戻します（聴いた記録は残ります）。よろしいですか？')) return;
+  sources = DEFAULTS.map((d, i) => ({ id: 'd' + i, on: true, ...structuredClone(d) })); await saveSources();
+  for (const s of sources) eps[s.id] = await idb.get('eps:' + s.id) || undefined;
+  renderSrc(); refreshAll(); toast('初期状態に戻しました');
+};
+
+// ---------- 記録 ----------
+function renderLog() {
+  const today = log[day()] || 0;
+  $('#stToday').textContent = Math.floor(today / 60);
+  let streak = 0; const d = new Date();
+  if (!(log[day(d)] >= 60)) d.setDate(d.getDate() - 1);
+  while (log[day(d)] >= 60) { streak++; d.setDate(d.getDate() - 1); }
+  $('#stStreak').textContent = streak;
+  $('#stTotal').textContent = (Object.values(log).reduce((a, b) => a + b, 0) / 3600).toFixed(1);
+  const days = []; for (let i = 13; i >= 0; i--) { const x = new Date(); x.setDate(x.getDate() - i); days.push(x); }
+  const max = Math.max(set.goal * 60, ...days.map(x => log[day(x)] || 0));
+  $('#chart').innerHTML = days.map(x => { const s = log[day(x)] || 0; return `<div title="${Math.round(s / 60)}分"><span>${s >= 60 ? Math.round(s / 60) : ''}</span><i class="${s >= set.goal * 60 ? 'goal' : ''}" style="height:${s / max * 85}%"></i>${x.getDate()}</div>`; }).join('');
+  const h = Object.entries(prog).filter(([, p]) => p.last && p.sec).sort((a, b) => b[1].last - a[1].last).slice(0, 40).map(([k]) => findEp(k)).filter(Boolean);
+  $('#histList').innerHTML = h.length ? h.map(epRow).join('') : '<div class="empty">まだ記録がありません</div>';
+}
+$('#histList').onclick = ev => listClick(ev, findEp);
+
+// ---------- 画面切り替え ----------
+function show(v) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  $('#ttl').textContent = { listen: '英語流し聞き', stock: 'ストック', src: '番組', log: '記録' }[v];
+  if (v === 'stock') renderStock();
+  if (v === 'src') { renderSrc(); renderSettings(); }
+  if (v === 'log') renderLog();
+  if (v === 'listen') { renderToday(); renderPool(); }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(); saveNow(); } else if (!S.on) { renderToday(); refreshAll(); } });
+window.addEventListener('pagehide', () => { savePos(); saveNow(); });
+
+async function boot2() {
+  for (const s of sources) { s.loading = false; const l = await idb.get('eps:' + s.id); if (l) eps[s.id] = l; }
+  setRate(set.speed); renderSetup(); renderToday(); show('listen');
+  refreshAll();
+}
+(async () => {
+  sources = await idb.get('sources') || DEFAULTS.map((d, i) => ({ id: 'd' + i, on: true, ...structuredClone(d) }));
+  prog = await idb.get('prog') || {}; star = await idb.get('star') || {}; log = await idb.get('log') || {};
+  set = { ...set, ...(await idb.get('set') || {}) };
+  await saveSources();
+  await boot2();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>

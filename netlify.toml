@@ -5,3 +5,11 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/listening/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[functions]
+  directory = "netlify/functions"
