@@ -599,6 +599,34 @@ ed.addEventListener('keydown',e=>{
  else if(e.shiftKey&&!e.altKey)f={KeyL:()=>$('#chk').click(),KeyX:()=>document.execCommand('strikeThrough'),Digit8:()=>document.execCommand('insertUnorderedList'),Digit7:()=>document.execCommand('insertOrderedList')}[c];
  if(f){e.preventDefault();f();edited()}
 });
+/* 箇条書きの記号を外す：行頭でBackspace／空の行でEnter（入れ子なら1段戻す） */
+function caretAtStart(li){
+ const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return false;
+ const r=document.createRange();r.setStart(li,0);r.setEnd(s.anchorNode,s.anchorOffset);
+ const f=r.cloneContents();return !f.textContent&&!f.querySelector('img');
+}
+function ownText(li){let t='';for(const c of li.childNodes)if(!(c.nodeType===1&&/^(UL|OL)$/.test(c.tagName)))t+=c.textContent;return t.replace(/[\u200b\s]/g,'')}
+function unlist(li){
+ const L=li.parentNode;
+ const P=L.parentNode;if(P&&P!==ed&&ed.contains(P)&&(/^(UL|OL)$/.test(P.tagName)||P.closest('li'))){document.execCommand('outdent');fixChk();return}
+ const after=document.createElement(L.tagName);if(L.className)after.className=L.className;
+ while(li.nextSibling)after.appendChild(li.nextSibling);
+ const d=document.createElement('div'),subs=[];
+ for(const c of [...li.childNodes]){if(c.nodeType===1&&/^(UL|OL)$/.test(c.tagName))subs.push(c);else d.appendChild(c)}
+ if(!d.textContent&&!d.querySelector('img'))d.innerHTML='<br>';
+ L.after(d);let at=d;for(const x of subs){at.after(x);at=x}
+ if(after.firstChild)at.after(after);
+ li.remove();if(!L.children.length)L.remove();
+ const r=document.createRange();r.setStart(d,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);
+}
+ed.addEventListener('beforeinput',e=>{
+ if(ed.contentEditable!=='true'||e.isComposing)return;
+ const t=e.inputType;if(t!=='deleteContentBackward'&&t!=='insertParagraph')return;
+ const li=closest('li');if(!li)return;
+ if(t==='deleteContentBackward'&&!caretAtStart(li))return;
+ if(t==='insertParagraph'&&(ownText(li)||li.querySelector('img')))return;
+ e.preventDefault();unlist(li);edited();
+});
 ed.addEventListener('keyup',e=>{
  if(e.key==='Enter'){const li=closest('li');if(li&&li.hasAttribute('data-done')&&!li.textContent.trim()){li.removeAttribute('data-done');edited()}}
 });
