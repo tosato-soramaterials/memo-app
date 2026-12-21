@@ -274,31 +274,31 @@ const REFRESH_MS = 6 * 3600e3;
 // 最初から入っている番組。feed が無いものは番組名で Apple Podcasts を検索して RSS を見つける
 const DEFAULTS = [
   { name: '6 Minute English (BBC)', feed: 'https://podcasts.files.bbci.co.uk/p02pc9tn.rss', term: '6 Minute English', topics: ['general'], level: 1 },
-  { name: 'Learning English Broadcast (VOA)', term: 'Learning English Broadcast VOA', topics: ['general'], level: 1 },
-  { name: 'Business English Pod', term: 'Business English Pod', topics: ['general', 'biz'], level: 1 },
-  { name: "NASA's Curious Universe", term: "NASA's Curious Universe", topics: ['space'], level: 1 },
+  { name: 'As It Is (VOA Learning English)', feed: 'https://learningenglish.voanews.com/podcast/?count=20&zoneId=3521', term: 'As It Is VOA Learning English', topics: ['general'], level: 1 },
+  { name: 'Business English Pod', feed: 'http://feeds.feedburner.com/businessenglishpod', term: 'Business English Pod', topics: ['general', 'biz'], level: 1 },
+  { name: "NASA's Curious Universe", feed: 'https://feeds.megaphone.fm/NATIONALAERONAUTICSANDSPACEADMINISTRATION8162188566', term: "NASA's Curious Universe", topics: ['space'], level: 1 },
   { name: 'The Indicator from Planet Money', feed: 'https://feeds.npr.org/510325/podcast.xml', term: 'The Indicator from Planet Money', topics: ['biz'], level: 2 },
   { name: 'Planet Money', feed: 'https://feeds.npr.org/510289/podcast.xml', term: 'Planet Money', topics: ['biz'], level: 2 },
-  { name: 'Business Daily (BBC)', feed: 'https://podcasts.files.bbci.co.uk/p002vsxs.rss', term: 'Business Daily BBC', topics: ['biz'], level: 2 },
-  { name: 'HBR IdeaCast', term: 'HBR IdeaCast', topics: ['biz'], level: 2 },
-  { name: 'How I Built This', feed: 'https://feeds.npr.org/510313/podcast.xml', term: 'How I Built This with Guy Raz', topics: ['startup', 'biz'], level: 2 },
-  { name: 'Masters of Scale', term: 'Masters of Scale', topics: ['startup', 'biz'], level: 2 },
-  { name: 'Y Combinator Startup Podcast', term: 'Y Combinator Startup Podcast', topics: ['startup'], level: 3 },
-  { name: 'a16z Podcast', term: 'a16z Podcast', topics: ['startup', 'tech'], level: 3 },
-  { name: 'Houston We Have a Podcast (NASA)', term: 'Houston We Have a Podcast', topics: ['space'], level: 2 },
+  { name: 'Business Daily (BBC)', feed: 'https://podcasts.files.bbci.co.uk/p002vsxs.rss', term: 'Business Daily', topics: ['biz'], level: 2 },
+  { name: 'HBR IdeaCast', feed: 'http://feeds.harvardbusiness.org/harvardbusiness/ideacast', term: 'HBR IdeaCast', topics: ['biz'], level: 2 },
+  { name: 'How I Built This', feed: 'https://feeds.megaphone.fm/VMP2035168248', term: 'How I Built This with Guy Raz', topics: ['startup', 'biz'], level: 2 },
+  { name: 'Masters of Scale', feed: 'https://rss.art19.com/masters-of-scale', term: 'Masters of Scale', topics: ['startup', 'biz'], level: 2 },
+  { name: 'Y Combinator Startup Podcast', feed: 'https://anchor.fm/s/8c1524bc/podcast/rss', term: 'Y Combinator Startup Podcast', topics: ['startup'], level: 3 },
+  { name: 'The a16z Show', feed: 'https://feeds.simplecast.com/JGE3yC0V', term: 'The a16z Show', topics: ['startup', 'tech'], level: 3 },
+  { name: 'Houston We Have a Podcast (NASA)', feed: 'https://feeds.megaphone.fm/NATIONALAERONAUTICSANDSPACEADMINISTRATION1776343825', term: 'Houston We Have a Podcast', topics: ['space'], level: 2 },
   { name: 'Planetary Radio', term: 'Planetary Radio', topics: ['space'], level: 2 },
-  { name: 'Main Engine Cut Off', term: 'Main Engine Cut Off', topics: ['space', 'biz'], level: 3 },
-  { name: 'Off-Nominal', term: 'Off-Nominal', topics: ['space'], level: 3 },
-  { name: "The President's Inbox (CFR)", term: "The President's Inbox", topics: ['security'], level: 2 },
-  { name: 'War on the Rocks', term: 'War on the Rocks', topics: ['security'], level: 3 },
-  { name: 'Defense One Radio', term: 'Defense One Radio', topics: ['security'], level: 3 },
-  { name: 'The Foreign Affairs Interview', term: 'The Foreign Affairs Interview', topics: ['security'], level: 3 },
-  { name: "From the Crow's Nest（電子戦）", term: "From the Crow's Nest", topics: ['security', 'rf'], level: 3 },
-  { name: 'Constellations（衛星通信）', term: 'Constellations satellite', topics: ['space', 'rf'], level: 3 },
-  { name: 'The Amp Hour（電子回路）', term: 'The Amp Hour', topics: ['rf', 'tech'], level: 3 },
-  { name: 'Ham Radio Workbench（無線）', term: 'Ham Radio Workbench', topics: ['rf'], level: 3 },
-  { name: 'Science Friday', term: 'Science Friday', topics: ['tech'], level: 2 },
-  { name: 'Nature Podcast', term: 'Nature Podcast', topics: ['tech'], level: 3 },
+  { name: 'Main Engine Cut Off', feed: 'https://feeds.simplecast.com/Zg9AF5cA', term: 'Main Engine Cut Off', topics: ['space', 'biz'], level: 3 },
+  { name: 'Off-Nominal', feed: 'https://feeds.simplecast.com/iyz_ESAp', term: 'Off-Nominal', topics: ['space'], level: 3 },
+  { name: "The President's Inbox (CFR)", feed: 'https://feed.podbean.com/thepresidentsinbox/feed.xml', term: "The President's Inbox", topics: ['security'], level: 2 },
+  { name: 'War on the Rocks', feed: 'https://rss.libsyn.com/shows/70702/destinations/298196.xml', term: 'War on the Rocks', topics: ['security'], level: 3 },
+  { name: 'Defense One Radio', feed: 'https://rss.libsyn.com/shows/241712/destinations/1807268.xml', term: 'Defense One Radio', topics: ['security'], level: 3 },
+  { name: 'The Foreign Affairs Interview', feed: 'https://feed.podbean.com/foreignaffairsmagazine/feed.xml', term: 'The Foreign Affairs Interview', topics: ['security'], level: 3 },
+  { name: "From the Crows' Nest（電子戦）", feed: 'https://feeds.transistor.fm/from-the-crows-nest', term: "From the Crows' Nest", topics: ['security', 'rf'], level: 3 },
+  { name: 'Constellations（衛星通信・Kratos）', feed: 'https://constellations.libsyn.com/rss', term: 'Constellations Kratos', topics: ['space', 'rf'], level: 3 },
+  { name: 'The Amp Hour（電子回路）', feed: 'https://theamphour.com/feed/podcast', term: 'The Amp Hour', topics: ['rf', 'tech'], level: 3 },
+  { name: 'Ham Radio Workbench（無線）', feed: 'https://rss.libsyn.com/shows/102742/destinations/546203.xml', term: 'Ham Radio Workbench', topics: ['rf'], level: 3 },
+  { name: 'Science Friday', feed: 'https://feeds.simplecast.com/h18ZIZD_', term: 'Science Friday', topics: ['tech'], level: 2 },
+  { name: 'Nature Podcast', feed: 'https://feeds.acast.com/public/shows/0185cea5-9e3b-4b82-a887-26f91f92765f', term: 'Nature Podcast', topics: ['tech'], level: 3 },
   { name: 'NASA（YouTube）', yt: '@NASA', topics: ['space'], level: 2 },
   { name: 'Y Combinator（YouTube）', yt: '@ycombinator', topics: ['startup'], level: 3 },
 ];
@@ -344,8 +344,8 @@ const norm = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 async function resolveFeed(src) {
   const d = await api({ search: src.term });
   const want = norm(src.term).split(' ').slice(0, 3).join(' ');
-  const hit = d.results.find(r => norm(r.name).includes(want)) || d.results[0];
-  if (!hit) throw new Error('番組が見つかりませんでした');
+  const hit = d.results.find(r => norm(r.name).includes(want));
+  if (!hit) throw new Error('番組が見つかりませんでした。番組を追加から選び直してください');
   src.feed = hit.feed; src.image = src.image || hit.image; src.resolved = hit.name;
   return hit.feed;
 }
