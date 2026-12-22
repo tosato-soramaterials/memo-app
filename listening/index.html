@@ -122,6 +122,9 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:22px}
 .stats span{font-size:12px;color:var(--mute)}
+#tapPlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:center;justify-content:center}
+#tapPlay.on{display:flex}
+#tapPlay button{background:var(--acc);color:#fff;font-size:20px;font-weight:700;padding:22px 34px;border-radius:20px;display:flex;align-items:center;gap:10px}
 #toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#333;color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;max-width:90%}
 #toast.on{opacity:.95}
 .empty{text-align:center;color:var(--mute);padding:24px 0;font-size:14px}
@@ -259,6 +262,7 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
   <button data-v="log"><svg class="i"><use href="#i-chart"/></svg>記録</button>
 </nav>
 <div id="toast"></div>
+<div id="tapPlay"><button><svg class="i" style="width:30px;height:30px"><use href="#i-play"/></svg><span id="tapTxt">タップして再生</span></button></div>
 <audio id="au" preload="auto"></audio>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -933,6 +937,36 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.da
 document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(); saveNow(); } else if (!S.on) { renderToday(); refreshAll(); } });
 window.addEventListener('pagehide', () => { savePos(); saveNow(); });
 
+// ---------- ホーム画面のショートカットから開いたとき（?play=digest&t=5 など） ----------
+async function launchFromShortcut() {
+  const q = new URLSearchParams(location.search), mode = q.get('play');
+  if (!mode) return;
+  history.replaceState(null, '', location.pathname);
+  let start;
+  if (mode === 'resume') {
+    const k = Object.entries(prog).filter(([, p]) => p.pos > 30 && !p.done).sort((a, b) => b[1].last - a[1].last)[0]?.[0];
+    const e = k && findEp(k);
+    if (!e) { toast('途中の音源がないので、ランダムで流します'); set.ch = 'mix'; }
+    else start = () => { S.on = true; S.limit = 0; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0; playEp(e); };
+  } else if (CHANNELS[mode]) set.ch = mode;
+  if (q.get('t') != null) set.time = +q.get('t');
+  renderSetup(); saveSoon();
+  if (!start) {
+    // 初回などで番組がまだ無ければ、読み込みを待つ（最大30秒）
+    for (let i = 0; i < 60 && !channelPool().length; i++) await new Promise(r => setTimeout(r, 500));
+    if (!channelPool().length) { toast('番組を読み込めませんでした。少し待ってから再生してください'); return; }
+    start = () => startSession(set.time);
+  }
+  start();
+  // 自動再生が止められた端末では、タップ1回で再生
+  setTimeout(() => {
+    if (playing()) return;
+    $('#tapTxt').textContent = `${set.time ? fmtMin(set.time * 60) : ''}${{ mix: 'ランダム', digest: 'ニュースまとめ', related: '関連ニュース' }[set.ch]}を再生`;
+    $('#tapPlay').classList.add('on');
+    $('#tapPlay').onclick = () => { $('#tapPlay').classList.remove('on'); resume(); };
+  }, 1500);
+}
+
 // ---------- ホーム画面への追加 ----------
 let installEv = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -962,6 +996,7 @@ async function boot2() {
   await saveSources();
   await boot2();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  launchFromShortcut();
 })();
 </script>
 </body>
