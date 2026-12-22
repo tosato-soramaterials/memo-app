@@ -70,8 +70,8 @@ section.on{display:block}
 #yt iframe{width:100%;height:100%;border:0;display:block}
 .seek{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .seek input{flex:1;accent-color:var(--acc)}
-.ctl{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}
-.ctl button{width:52px;height:52px;display:flex;align-items:center;justify-content:center;border-radius:50%;flex-direction:column;font-size:10px;color:var(--ink)}
+.ctl{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:6px}
+.ctl button{width:46px;height:52px;display:flex;align-items:center;justify-content:center;border-radius:50%;flex-direction:column;font-size:10px;color:var(--ink)}
 .ctl button.pp{width:64px;height:64px;background:var(--acc);color:#fff}
 .ctl button.pp svg.i{width:30px;height:30px}
 .ctl .spd{font-size:14px;font-weight:700;border:1px solid var(--line);width:auto;height:36px;border-radius:18px;padding:0 10px}
@@ -157,6 +157,7 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
     <div class="mute" id="ytNote" style="display:none;margin-top:6px">YouTube は画面を消すと止まります。画面を消して聴くときは「次へ」でポッドキャストに切り替えてください</div>
     <div class="seek"><span id="curT">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置"><span id="durT">--:--</span></div>
     <div class="ctl">
+      <button id="bPrev" title="前の音源へ"><svg class="i"><use href="#i-prev"/></svg>前へ</button>
       <button id="bBack" title="10秒戻る"><svg class="i"><use href="#i-back"/></svg>10</button>
       <button class="pp" id="bPlay" title="再生／一時停止"><svg class="i"><use href="#i-play" id="ppIcon"/></svg></button>
       <button id="bFwd" title="30秒進む"><svg class="i"><use href="#i-fwd"/></svg>30</button>
@@ -265,6 +266,7 @@ input[type=search],input[type=text],input[type=number],select{width:100%;padding
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></symbol>
   <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM6 5v14"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM18 5v14"/></symbol>
   <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></symbol>
@@ -546,8 +548,42 @@ const curTime = () => S.kind === 'yt' ? yt?.getCurrentTime?.() || 0 : au.current
 const curDur = () => S.kind === 'yt' ? yt?.getDuration?.() || 0 : (isFinite(au.duration) ? au.duration : 0) || S.cur?.dur || 0;
 function seekTo(t) { if (S.kind === 'yt') yt?.seekTo(t, true); else au.currentTime = t; }
 function setRate(r) { set.speed = r; au.playbackRate = r; au.defaultPlaybackRate = r; yt?.setPlaybackRate?.(r); $('#bSpeed').textContent = (r === 1 ? '1.0' : String(r)) + '×'; saveSoon(); }
-function pause() { if (S.kind === 'yt') yt?.pauseVideo(); else au.pause(); }
-function resume() { if (S.kind === 'yt') yt?.playVideo(); else au.play().catch(() => {}); }
+// 一時停止中も「再生中のアプリ」であり続けるための無音。Android の Chrome は止まったページの再生セッションを手放し、
+// イヤホンの再生ボタンが届かなくなるので、止めている間は無音を流してつなぎとめる（30分で解除）
+let ka = null, kaTimer = 0;
+function silentUrl() {
+  const n = 8000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  new Uint8Array(b, 44).fill(128);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function keepAlive(on) {
+  clearTimeout(kaTimer);
+  if (!on) { ka?.pause(); return; }
+  if (!ka) { ka = new Audio(silentUrl()); ka.loop = true; }
+  ka.play().catch(() => {});
+  kaTimer = setTimeout(() => keepAlive(false), 30 * 60e3);
+}
+function setState(st) { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = st; }
+function pause() {
+  if (S.kind === 'yt') yt?.pauseVideo(); else au.pause();
+  if (S.cur && S.kind === 'au') keepAlive(true);
+  setState('paused');
+}
+function resume() {
+  keepAlive(false);
+  // 時間切れで止まった後にイヤホンで再生したら、時間指定なしで続ける
+  if (!S.on && S.cur) { S.on = true; S.limit = 0; S.used = 0; S.startLog = log[day()] || 0; $('#done').classList.remove('on'); $('#player').classList.add('on'); $('#setup').style.display = 'none'; }
+  if (S.kind === 'yt') yt?.playVideo(); else au.play().catch(() => {});
+  setState('playing');
+}
+// 前へ: 直前に聴いていた音源のその位置に戻る。履歴がなければ15秒戻す
+function playPrev() {
+  const h = S.hist?.pop();
+  if (!h) { seekTo(Math.max(0, curTime() - 15)); toast('15秒戻しました'); return; }
+  playEp(h.e, h.pos, true);
+}
 
 function startSession(limitMin) {
   S.on = true; S.limit = limitMin * 60; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0;
@@ -562,9 +598,10 @@ function playNext() {
   if (!e) { toast(channelPool().length ? (set.ch === 'digest' ? '今日のニュースはすべて聴き終えました' : 'この条件の音源はすべて聴き終えました') : '音源がまだありません。番組タブで更新してください'); stopSession(); return; }
   playEp(e);
 }
-async function playEp(e, at) {
+async function playEp(e, at, fromPrev) {
   if (!S.on) { S.on = true; S.limit = 0; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0; }
-  savePos();
+  savePos(); keepAlive(false);
+  if (!fromPrev && S.cur && keyOf(S.cur) !== keyOf(e)) { (S.hist ||= []).push({ e: S.cur, pos: Math.floor(curTime()) }); if (S.hist.length > 20) S.hist.shift(); }
   S.cur = e; S.played.add(keyOf(e));
   const src = sources.find(s => s.id === e.src) || {};
   const [pos, why] = at != null ? [at, ''] : startPos(e, remaining());
@@ -641,7 +678,7 @@ function finish() {
   });
 }
 function stopSession() {
-  pause(); savePos(); S.on = false;
+  pause(); keepAlive(false); savePos(); S.on = false;
   $('#player').classList.remove('on'); $('#setup').style.display = ''; renderToday(); renderPool(); saveNow();
 }
 
@@ -684,7 +721,7 @@ function renderNow(e, src) {
 function setMedia(e, src) {
   if (!('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({ title: e.title, artist: src.name || '', album: '英語流し聞き', artwork: [{ src: e.image || src.image || new URL('icons/icon-512.png', location.href).href, sizes: '512x512' }] });
-  const h = { play: resume, pause, nexttrack: playNext, seekbackward: () => seekTo(Math.max(0, curTime() - 10)), seekforward: () => seekTo(curTime() + 30), seekto: d => seekTo(d.seekTime) };
+  const h = { play: resume, pause, stop: stopSession, nexttrack: () => { savePos(); playNext(); }, previoustrack: playPrev, seekbackward: () => seekTo(Math.max(0, curTime() - 10)), seekforward: () => seekTo(curTime() + 30), seekto: d => seekTo(d.seekTime) };
   for (const [k, f] of Object.entries(h)) try { navigator.mediaSession.setActionHandler(k, f); } catch { }
 }
 
@@ -695,6 +732,7 @@ $('#bPlay').onclick = () => { if (!S.on && S.cur) { S.on = true; } playing() ? p
 $('#bBack').onclick = () => seekTo(Math.max(0, curTime() - 10));
 $('#bFwd').onclick = () => seekTo(curTime() + 30);
 $('#bNext').onclick = () => { savePos(); playNext(); };
+$('#bPrev').onclick = playPrev;
 $('#bSpeed').onclick = () => setRate(SPEEDS[(SPEEDS.indexOf(set.speed) + 1) % SPEEDS.length] ?? 1);
 $('#bStop').onclick = stopSession;
 $('#bMore5').onclick = () => { if (S.limit) { S.limit += 300; toast('5分延長しました'); } else toast('時間指定なしで再生中です'); renderTime(); };
