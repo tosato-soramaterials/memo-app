@@ -571,11 +571,13 @@ function keepAlive(on) {
 }
 function setState(st) { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = st; }
 function pause() {
+  S.userPaused = true;
   if (S.kind === 'yt') yt?.pauseVideo(); else au.pause();
   if (S.cur && S.kind === 'au') keepAlive(true);
   setState('paused');
 }
 function resume() {
+  S.userPaused = false;
   keepAlive(false);
   // 時間切れで止まった後にイヤホンで再生したら、時間指定なしで続ける
   if (!S.on && S.cur) { S.on = true; S.limit = 0; S.used = 0; S.startLog = log[day()] || 0; $('#done').classList.remove('on'); $('#player').classList.add('on'); $('#setup').style.display = 'none'; }
@@ -604,7 +606,7 @@ function playNext() {
 }
 async function playEp(e, at, fromPrev) {
   if (!S.on) { S.on = true; S.limit = 0; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0; }
-  savePos(); keepAlive(false);
+  savePos(); keepAlive(false); S.userPaused = false; S.switching = true;
   if (!fromPrev && S.cur && keyOf(S.cur) !== keyOf(e)) { (S.hist ||= []).push({ e: S.cur, pos: Math.floor(curTime()) }); if (S.hist.length > 20) S.hist.shift(); }
   S.cur = e; S.played.add(keyOf(e));
   const src = sources.find(s => s.id === e.src) || {};
@@ -644,12 +646,21 @@ function ytState(ev) {
   updPlayIcon();
 }
 au.addEventListener('loadedmetadata', () => { if (S.seekOnLoad) { au.currentTime = Math.min(S.seekOnLoad, (au.duration || 1e9) - 5); S.seekOnLoad = 0; } if (S.cur && isFinite(au.duration)) prog[keyOf(S.cur)].dur = Math.round(au.duration); });
-au.addEventListener('playing', () => { S.errors = 0; updPlayIcon(); });
-au.addEventListener('pause', updPlayIcon);
+au.addEventListener('playing', () => { S.errors = 0; S.switching = false; updPlayIcon(); });
+au.addEventListener('pause', () => {
+  updPlayIcon();
+  // 自分で止めていないのに止まった（ほかのアプリが音を取った等）ときも、再生ボタンで再開できるようにしておく
+  if (S.on && !S.userPaused && !S.switching && !au.ended) { keepAlive(true); setState('paused'); }
+});
 au.addEventListener('ended', epEnded);
 au.addEventListener('error', () => { if (au.getAttribute('src')) mediaError(); });
 function mediaError() {
   if (!S.on) return;
+  // 通信が一瞬切れただけのことが多いので、同じ回を一度だけ読み直す
+  if (S.cur && S.retried !== keyOf(S.cur)) {
+    S.retried = keyOf(S.cur); const e = S.cur, at = prog[keyOf(e)]?.pos || 0;
+    toast('通信が途切れました。読み直します'); setTimeout(() => playEp(e, at, true), 3000); return;
+  }
   S.errors++;
   if (S.errors > 3) { toast('再生できない音源が続いたので止めました'); stopSession(); return; }
   toast('この音源は再生できませんでした。次へ進みます'); setTimeout(playNext, 800);
@@ -701,6 +712,16 @@ function tick() {
   if (!document.hidden) { renderTime(); renderToday(); }
 }
 setInterval(tick, 1000);
+// 読み込みが止まったまま（再生中なのに位置が進まない）なら、その位置から読み直す
+let stallT = 0, stallPos = -1, stallFix = 0;
+setInterval(() => {
+  if (!S.on || S.kind !== 'au' || au.paused || S.userPaused) { stallT = 0; return; }
+  if (au.currentTime !== stallPos) { stallPos = au.currentTime; stallT = Date.now(); return; }
+  if (stallT && Date.now() - stallT > 25000 && Date.now() - stallFix > 120000) {
+    stallFix = Date.now(); stallT = 0;
+    S.seekOnLoad = au.currentTime; au.load(); au.play().catch(() => {});
+  }
+}, 5000);
 au.addEventListener('timeupdate', tick);
 
 function renderTime() {

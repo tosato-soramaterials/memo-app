@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -39,6 +41,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
 
+        askBatteryExemption()
         renderChips()
         findViewById<Button>(R.id.bStart).setOnClickListener {
             send(PlaybackService.CMD_START, Bundle().apply { putString("channel", store.channel); putInt("minutes", store.minutes) })
@@ -146,6 +149,16 @@ class MainActivity : AppCompatActivity() {
             else -> "時間指定なし"
         }
         findViewById<ImageButton>(R.id.bPlay).setImageResource(if (c.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+    }
+
+    /** 電池の最適化の対象外にしてもらう（機種によっては、裏で再生中のアプリも止められるため） */
+    private fun askBatteryExemption() {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        if (prefs.getBoolean("askedBattery", false)) return
+        prefs.edit().putBoolean("askedBattery", true).apply()
+        runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
     }
 
     private fun fmt(s: Long) = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)

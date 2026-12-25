@@ -1,6 +1,8 @@
 package app.nagashigiki.listening
 
 import android.app.PendingIntent
+import android.content.Context
+import android.media.AudioManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -15,6 +17,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -55,11 +59,17 @@ class PlaybackService : MediaSessionService() {
     private var lastTick = 0L
     private var lastSave = 0L
     private var finishing = false
+    private var retriedKey: String? = null
+    private var focusLostAt = 0L
+    private lateinit var audio: AudioManager
 
     override fun onCreate() {
         super.onCreate()
         store = Store(this); chooser = Chooser(store)
+        audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         exo = ExoPlayer.Builder(this)
+            // 電車などで通信が一瞬切れても、すぐ諦めずに読み直す
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(10)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
             .setHandleAudioBecomingNoisy(true) // イヤホンを外したら止める
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(30_000)
@@ -134,7 +144,25 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    // ほかのアプリが音の優先権を取って止まったとき、そのアプリが実際に音を出していなければ自動で再開する
+    // （動画アプリを開いただけ、などで止まらないように）。イヤホンを外して止まったときは再開しない
+    private val focusWatch = object : Runnable {
+        override fun run() {
+            if (focusLostAt == 0L || exo.playWhenReady) { focusLostAt = 0; return }
+            if (SystemClock.elapsedRealtime() - focusLostAt > 15 * 60_000) { focusLostAt = 0; return }
+            if (!audio.isMusicActive && audio.mode == AudioManager.MODE_NORMAL) { focusLostAt = 0; exo.play(); return }
+            main.postDelayed(this, 3000)
+        }
+    }
+
     private val listener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && NowPlaying.active) {
+                focusLostAt = SystemClock.elapsedRealtime(); main.removeCallbacks(focusWatch); main.postDelayed(focusWatch, 3000)
+            } else if (playWhenReady || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                focusLostAt = 0
+            }
+        }
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_ENDED) {
                 cur?.let { val p = store.progress(it.key); p.done = true; p.pos = 0; store.saveProgress(it.key, p) }
@@ -151,6 +179,13 @@ class PlaybackService : MediaSessionService() {
             ListenWidget.refreshAll(this@PlaybackService)
         }
         override fun onPlayerError(error: PlaybackException) {
+            val e = cur
+            if (e != null && retriedKey != e.key && error.errorCode in 2000..2999) {
+                retriedKey = e.key; savePos()
+                toast("通信が途切れました。読み直します")
+                main.postDelayed({ playEp(e, store.progress(e.key).pos, true) }, 3000)
+                return
+            }
             errors++
             if (errors > 3) { toast("再生できない音源が続いたので止めました"); stopSession(); return }
             toast("この音源は再生できませんでした。次へ進みます")
