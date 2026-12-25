@@ -9,3 +9,6 @@ Windows・Android・iPad のブラウザからホーム画面に追加して使�
 ## 更新のしかた
 1. `index.html` などを編集し、`sw.js` の `CACHE` の版（例: `memo-v7`）を一つ上げる
 2. main に push すると Netlify が自動で公開する。各端末はアプリを開き直すと新版になる
+
+## 同じサイトにある別アプリ
+- `listening/` 英語流し聞き（https://keen-axolotl-fc7dcc.netlify.app/listening/）。番組の取得に `netlify/functions/feed.mjs` を使う
