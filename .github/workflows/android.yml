@@ -1,0 +1,54 @@
+name: Android APK
+
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      # 同じ署名鍵で署名し続けるため、デバッグ鍵を使い回す（鍵が変わると上書きインストールできない）
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+      - name: Build APK
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk ../nagashigiki.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nagashigiki-apk
+          path: nagashigiki.apk
+      # スマホからダウンロードしやすいように、最新版を固定の場所（android-latest）に置く
+      - name: Publish to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd ..
+          NOTE="ブランチ ${GITHUB_REF_NAME} の ${GITHUB_SHA::7} から自動ビルド（ビルド番号 ${GITHUB_RUN_NUMBER}）"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest nagashigiki.apk --clobber
+            gh release edit android-latest --notes "$NOTE" --target "$GITHUB_SHA"
+          else
+            gh release create android-latest nagashigiki.apk --title "流し聞き Android アプリ（最新版）" --notes "$NOTE" --prerelease --target "$GITHUB_SHA"
+          fi

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">流し聞き</string>
+    <string name="widget_desc">チャンネルと時間を選んで、英語の音源を再生・停止</string>
+</resources>
