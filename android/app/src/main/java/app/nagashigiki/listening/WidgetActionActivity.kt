@@ -33,7 +33,7 @@ class WidgetActionActivity : Activity() {
             when (a) {
                 "toggle" -> when {
                     c.isPlaying -> { c.pause(); return@addListener done() }
-                    c.mediaItemCount == 0 || prefs.getBoolean("dirty", false) -> {
+                    prefs.getBoolean("dirty", false) -> {
                         prefs.edit().putBoolean("dirty", false).apply()
                         c.sendCustomCommand(SessionCommand(PlaybackService.CMD_START, Bundle.EMPTY),
                             Bundle().apply { putString("channel", store.channel); putInt("minutes", store.minutes) })

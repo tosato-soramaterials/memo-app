@@ -569,6 +569,11 @@ function keepAlive(on) {
   ka.play().catch(() => {});
   kaTimer = setTimeout(() => keepAlive(false), 30 * 60e3);
 }
+// 画面を操作している間に無音を一度鳴らしておく（画面オフ中に初めて鳴らそうとすると止められる端末があるため）
+function primeKeepAlive() {
+  if (!ka) { ka = new Audio(silentUrl()); ka.loop = true; }
+  if (ka.paused) ka.play().then(() => { if (!S.userPaused || playing()) ka.pause(); }).catch(() => {});
+}
 function setState(st) { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = st; }
 function pause() {
   S.userPaused = true;
@@ -592,6 +597,7 @@ function playPrev() {
 }
 
 function startSession(limitMin) {
+  primeKeepAlive();
   S.on = true; S.limit = limitMin * 60; S.used = 0; S.played = new Set(); S.errors = 0; S.startLog = log[day()] || 0;
   $('#done').classList.remove('on');
   playNext();
@@ -753,7 +759,7 @@ function setMedia(e, src) {
 let seeking = false;
 $('#seek').addEventListener('input', () => seeking = true);
 $('#seek').addEventListener('change', () => { seeking = false; const d = curDur(); if (d) seekTo($('#seek').value / 1000 * d); });
-$('#bPlay').onclick = () => { if (!S.on && S.cur) { S.on = true; } playing() ? pause() : resume(); setTimeout(updPlayIcon, 200); };
+$('#bPlay').onclick = () => { primeKeepAlive(); if (!S.on && S.cur) { S.on = true; } playing() ? pause() : resume(); setTimeout(updPlayIcon, 200); };
 $('#bBack').onclick = () => seekTo(Math.max(0, curTime() - 10));
 $('#bFwd').onclick = () => seekTo(curTime() + 30);
 $('#bNext').onclick = () => { savePos(); playNext(); };

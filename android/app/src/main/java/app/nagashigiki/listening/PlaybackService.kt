@@ -89,7 +89,8 @@ class PlaybackService : MediaSessionService() {
             override fun seekToPrevious() = prev()
             override fun seekToPreviousMediaItem() = prev()
             override fun play() {
-                if (exo.mediaItemCount == 0) { startSession(store.channel, store.minutes); return }
+                // アプリが終了した後に再生ボタンを押したら、最後に聴いていた回の続きから
+                if (exo.mediaItemCount == 0) { if (!resumeLast()) startSession(store.channel, store.minutes); return }
                 // 時間切れで止まった後に再生したら、時間指定なしで続ける
                 if (!NowPlaying.active) { NowPlaying.active = true; NowPlaying.limitSec = 0; NowPlaying.usedSec = 0.0 }
                 exo.volume = 1f
@@ -232,6 +233,15 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun remaining() = NowPlaying.remainingSec
+
+    private fun resumeLast(): Boolean {
+        val e = store.lastKey?.let { k -> store.allEpisodes().firstOrNull { it.key == k } } ?: return false
+        if (store.progress(e.key).done) return false
+        channel = store.channel
+        NowPlaying.active = true; NowPlaying.limitSec = 0; NowPlaying.usedSec = 0.0
+        playEp(e, store.progress(e.key).pos, true)
+        return true
+    }
 
     fun next() {
         savePos()

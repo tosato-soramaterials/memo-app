@@ -1,11 +1,13 @@
 package app.nagashigiki.listening
 
 import android.content.Context
+import android.util.Xml
+import org.json.JSONArray
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 data class Episode(
     val src: String, val id: String, val title: String, val audio: String,
@@ -76,7 +78,8 @@ class Store(ctx: Context) {
         todo.map { s ->
             pool.submit {
                 try {
-                    val text = get("$API?url=" + URLEncoder.encode(s.feed, "UTF-8"))
+                    // 番組の RSS をスマホから直接読む（Web 版の中継サーバーには頼らない）
+                    val text = toJson(readRss(s.feed))
                     val list = parse(s.id, text)
                     if (list.isNotEmpty()) {
                         file(s.id).writeText(text)
@@ -91,13 +94,83 @@ class Store(ctx: Context) {
         return failed
     }
 
-    private fun get(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 15000; c.readTimeout = 30000
-        try {
-            if (c.responseCode !in 200..299) throw RuntimeException("HTTP ${c.responseCode}")
-            return c.inputStream.bufferedReader().readText()
-        } finally { c.disconnect() }
+    private class Item(val id: String, val title: String, val audio: String, val dur: Long, val date: Long, val desc: String)
+
+    /** RSS を読み、新しい回 60 本＋全期間から均等に過去回 60 本を返す */
+    private fun readRss(feed: String): List<Item> {
+        var url = feed
+        repeat(6) {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15000; c.readTimeout = 30000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Nagashigiki/1.0")
+            try {
+                val code = c.responseCode
+                if (code in 300..399) { url = URL(URL(url), c.getHeaderField("Location")).toString(); return@repeat }
+                if (code !in 200..299) throw RuntimeException("HTTP $code")
+                return pick(c.inputStream.use { parseRss(it) })
+            } finally { c.disconnect() }
+        }
+        throw RuntimeException("リダイレクトが多すぎます")
+    }
+
+    private fun parseRss(input: java.io.InputStream): List<Item> {
+        val x = Xml.newPullParser()
+        x.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        x.setInput(input, null)
+        val out = ArrayList<Item>()
+        var inItem = false
+        var title = ""; var guid = ""; var audio = ""; var type = ""; var dur = ""; var date = ""; var desc = ""
+        while (x.next() != XmlPullParser.END_DOCUMENT) {
+            if (x.eventType == XmlPullParser.START_TAG) {
+                when (x.name) {
+                    "item" -> { inItem = true; title = ""; guid = ""; audio = ""; type = ""; dur = ""; date = ""; desc = "" }
+                    "enclosure" -> if (inItem) { audio = x.getAttributeValue(null, "url") ?: ""; type = x.getAttributeValue(null, "type") ?: "" }
+                    "title" -> if (inItem) title = text(x)
+                    "guid" -> if (inItem) guid = text(x)
+                    "itunes:duration" -> if (inItem) dur = text(x)
+                    "pubDate" -> if (inItem) date = text(x)
+                    "description", "itunes:summary" -> if (inItem && desc.isEmpty()) desc = text(x)
+                }
+            } else if (x.eventType == XmlPullParser.END_TAG && x.name == "item") {
+                inItem = false
+                if (audio.isNotEmpty() && (type.isEmpty() || Regex("audio|mpeg|mp4|m4a|octet", RegexOption.IGNORE_CASE).containsMatchIn(type)))
+                    out.add(Item(guid.ifEmpty { audio }, plain(title, 200), audio, seconds(dur), parseDate(date), plain(desc, 400)))
+            }
+        }
+        return out
+    }
+
+    private fun text(x: XmlPullParser): String = runCatching { x.nextText() }.getOrDefault("").trim()
+
+    private fun plain(s: String, max: Int): String {
+        val t = android.text.Html.fromHtml(s, android.text.Html.FROM_HTML_MODE_LEGACY).toString().replace(Regex("\\s+"), " ").trim()
+        return if (t.length > max) t.take(max) + "…" else t
+    }
+
+    private fun seconds(d: String): Long {
+        if (d.isEmpty()) return 0
+        d.toDoubleOrNull()?.let { return it.toLong() }
+        return d.split(':').fold(0L) { a, b -> a * 60 + (b.trim().toLongOrNull() ?: 0) }
+    }
+
+    private val dateFormats = listOf("EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz", "EEE, d MMM yyyy HH:mm:ss Z", "dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm Z")
+    private fun parseDate(s: String): Long {
+        for (f in dateFormats) runCatching { return java.text.SimpleDateFormat(f, java.util.Locale.US).parse(s)!!.time }
+        return 0
+    }
+
+    private fun pick(items: List<Item>, recent: Int = 60, older: Int = 60): List<Item> {
+        val l = items.sortedByDescending { it.date }
+        if (l.size <= recent + older) return l
+        val rest = l.drop(recent); val step = rest.size.toDouble() / older
+        return l.take(recent) + (0 until older).map { rest[(it * step).toInt()] }
+    }
+
+    private fun toJson(items: List<Item>): String {
+        val a = JSONArray()
+        for (i in items) a.put(JSONObject().put("id", i.id).put("title", i.title).put("audio", i.audio).put("dur", i.dur).put("date", i.date).put("desc", i.desc))
+        return JSONObject().put("items", a).toString()
     }
 
     private fun parse(id: String, text: String): List<Episode> {
@@ -110,7 +183,4 @@ class Store(ctx: Context) {
         }
     }
 
-    companion object {
-        const val API = "https://keen-axolotl-fc7dcc.netlify.app/api/feed"
-    }
 }
